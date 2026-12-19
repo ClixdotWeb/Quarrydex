@@ -30,6 +30,8 @@ services:
       # First super admin password (login ID "superadmin"). Read it in Coolify, then change it in the app.
       ERP_SEED_PASSWORD: ${SERVICE_PASSWORD_SUPERADMIN}
       BUSINESS_TZ: Asia/Kolkata
+      # The public site address (Coolify keeps this up to date when the domain changes).
+      CORS_ORIGIN: ${SERVICE_URL_FRONTEND}
       # Development user picker stays OFF on a server (NODE_ENV=production disables it anyway).
       ERP_DEV_LOGIN: "0"
     depends_on:

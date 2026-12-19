@@ -33,13 +33,12 @@ async function bootstrap() {
   app.enableCors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
-      if (
-        defaultOrigins.includes(origin) ||
-        /^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/.test(origin)
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error(`Origin ${origin} not allowed by CORS`), false);
+      const allowed =
+        defaultOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):[0-9]+$/.test(origin);
+      // Unknown origins just get no CORS headers (the browser then blocks cross-site reads).
+      // Never throw here: on the server the browser talks to the frontend's own /api, and the
+      // Next.js proxy forwards the page's Origin header, so throwing turned every login into a 500.
+      return callback(null, allowed);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
