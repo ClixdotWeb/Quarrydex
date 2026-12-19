@@ -1,0 +1,16 @@
+{
+  "name": "quarrydex",
+  "version": "1.0.0",
+  "description": "QUARRYDEX - Modern Quarry Operating System (Root Workspace)",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.js",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "start": "node dev.js --prod",
+    "test": "node backend/test-e2e.js"
+  }
+}

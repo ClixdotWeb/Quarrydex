@@ -1,0 +1,1345 @@
+// QUARRYDEX Modern Quarry Operating System
+// Prisma Schema Definition - PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --------------------------------------------------------
+// ENUMS
+// --------------------------------------------------------
+
+enum UserRoleType {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+  OPERATOR
+  OWNER
+  MANAGER
+  BILLING_STAFF
+  ACCOUNTANT
+  WEIGHBRIDGE_OPERATOR
+  STOCK_OPERATOR
+  ADMIN
+}
+
+enum EntityStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+  ARCHIVED
+}
+
+enum WeighbridgeStatus {
+  OPEN
+  FIRST_WEIGHT
+  SECOND_WEIGHT
+  COMPLETED
+  CANCELLED
+}
+
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PAID
+  PARTIAL
+  CREDIT
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  UPI
+  CHEQUE
+  CREDIT
+  OTHER
+}
+
+enum PurchaseStatus {
+  PENDING
+  RECEIVED
+  COMPLETED
+  CANCELLED
+}
+
+enum DispatchStatus {
+  PENDING
+  READY
+  DISPATCHED
+  CANCELLED
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE
+  SALE
+  PRODUCTION_IN
+  PRODUCTION_OUT
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RETURN_IN
+  RETURN_OUT
+}
+
+enum ProductionStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum LedgerTransactionType {
+  INVOICE
+  PAYMENT
+  DEBIT_NOTE
+  CREDIT_NOTE
+  OPENING_BALANCE
+  ADJUSTMENT
+}
+
+// --------------------------------------------------------
+// MULTI-TENANCY & ORG
+// --------------------------------------------------------
+
+model Company {
+  id                 String               @id @default(uuid())
+  name               String
+  code               String               @unique
+  legalName          String?
+  taxNumber          String? // GSTIN / VAT
+  phone              String?
+  email              String?
+  address            String?
+  city               String?
+  state              String?
+  postalCode         String?
+  country            String               @default("India")
+  currency           String               @default("INR")
+  currencySymbol     String               @default("₹")
+  logoUrl            String?
+  businessType       CompanyBusinessType?
+  productionDefaults Json? // ERP: default wastage %, output splits, blasting per-hole hints
+  status             EntityStatus         @default(ACTIVE)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  divisions          Division[]
+  ledgers            Ledger[]
+  items              Item[]
+  itemMovements      ItemMovement[]
+  productionBatches  ProductionBatch[]
+  vouchers           Voucher[]
+  voucherEntries     VoucherEntry[]
+  salesInvoices      SalesInvoice[]
+  branches           Branch[]
+  users              User[]
+  materials          Material[]
+  customers          Customer[]
+  suppliers          Supplier[]
+  vehicles           Vehicle[]
+  drivers            Driver[]
+  employees          Employee[]
+  stockLocations     StockLocation[]
+  sales              Sale[]
+  purchases          Purchase[]
+  weighbridgeTickets WeighbridgeTicket[]
+  dispatches         Dispatch[]
+  stockMovements     StockMovement[]
+  productionEntries  ProductionEntry[]
+  expenses           Expense[]
+  bankAccounts       BankAccount[]
+  auditLogs          AuditLog[]
+  settings           Setting[]
+  numberSequences    NumberSequence[]
+
+  @@map("companies")
+}
+
+model Branch {
+  id           String       @id @default(uuid())
+  companyId    String
+  name         String
+  code         String
+  phone        String?
+  email        String?
+  address      String?
+  isHeadOffice Boolean      @default(false)
+  status       EntityStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users              User[]
+  sales              Sale[]
+  purchases          Purchase[]
+  weighbridgeTickets WeighbridgeTicket[]
+  dispatches         Dispatch[]
+  stockLocations     StockLocation[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("branches")
+}
+
+// --------------------------------------------------------
+// AUTHENTICATION & RBAC
+// --------------------------------------------------------
+
+model User {
+  id               String       @id @default(uuid())
+  companyId        String
+  branchId         String?
+  username         String       @unique
+  email            String       @unique
+  passwordHash     String
+  fullName         String
+  phone            String?
+  avatarUrl        String?
+  roleType         UserRoleType @default(BILLING_STAFF)
+  permissions      String[]     @default([]) // ERP: extra grants on top of the role, e.g. "vouchers.write"
+  isActive         Boolean      @default(true)
+  lastLoginAt      DateTime?
+  refreshTokenHash String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch             Branch?             @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  userRoles          UserRole[]
+  createdSales       Sale[]              @relation("SaleCreatedBy")
+  weighbridgeTickets WeighbridgeTicket[] @relation("TicketOperator")
+  auditLogs          AuditLog[]
+  reminders          Reminder[]
+  createdVouchers    Voucher[]           @relation("VoucherCreatedBy")
+  createdBatches     ProductionBatch[]   @relation("BatchCreatedBy")
+
+  @@index([companyId])
+  @@index([branchId])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles   UserRole[]
+  permissions Permission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id        String   @id @default(uuid())
+  roleId    String
+  action    String // e.g. "sales.create", "stock.adjust"
+  createdAt DateTime @default(now())
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, action])
+  @@map("permissions")
+}
+
+model UserRole {
+  id     String @id @default(uuid())
+  userId String
+  roleId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+// --------------------------------------------------------
+// MASTERS
+// --------------------------------------------------------
+
+model Customer {
+  id                 String       @id @default(uuid())
+  companyId          String
+  name               String
+  businessName       String?
+  phone              String
+  alternatePhone     String?
+  email              String?
+  taxNumber          String? // GSTIN
+  billingAddress     String?
+  city               String?
+  creditLimit        Decimal      @default(0.00) @db.Decimal(12, 2)
+  outstandingBalance Decimal      @default(0.00) @db.Decimal(12, 2)
+  openingBalance     Decimal      @default(0.00) @db.Decimal(12, 2)
+  status             EntityStatus @default(ACTIVE)
+  notes              String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sales              Sale[]
+  weighbridgeTickets WeighbridgeTicket[]
+  ledgerEntries      CustomerLedger[]
+  payments           Payment[]
+
+  @@index([companyId])
+  @@index([phone])
+  @@index([name])
+  @@map("customers")
+}
+
+model Supplier {
+  id             String       @id @default(uuid())
+  companyId      String
+  name           String
+  companyName    String?
+  phone          String
+  alternatePhone String?
+  email          String?
+  taxNumber      String? // GSTIN
+  address        String?
+  payableBalance Decimal      @default(0.00) @db.Decimal(12, 2)
+  openingBalance Decimal      @default(0.00) @db.Decimal(12, 2)
+  status         EntityStatus @default(ACTIVE)
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  purchases     Purchase[]
+  ledgerEntries SupplierLedger[]
+  payments      Payment[]
+
+  @@index([companyId])
+  @@index([phone])
+  @@map("suppliers")
+}
+
+model Driver {
+  id            String       @id @default(uuid())
+  companyId     String
+  name          String
+  phone         String
+  licenseNumber String?
+  address       String?
+  status        EntityStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vehicles           Vehicle[]
+  weighbridgeTickets WeighbridgeTicket[]
+  dispatches         Dispatch[]
+
+  @@index([companyId])
+  @@map("drivers")
+}
+
+model Employee {
+  id          String       @id @default(uuid())
+  companyId   String
+  name        String
+  designation String
+  phone       String
+  salary      Decimal?     @db.Decimal(10, 2)
+  status      EntityStatus @default(ACTIVE)
+  joinedDate  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("employees")
+}
+
+model Vehicle {
+  id                  String       @id @default(uuid())
+  companyId           String
+  vehicleNumber       String
+  type                String // Tipper, 10-Wheeler, 6-Wheeler, Tractor, Pickup
+  ownerName           String?
+  ownerPhone          String?
+  driverId            String?
+  defaultTareWeightKg Decimal      @default(0.00) @db.Decimal(10, 2)
+  grossCapacityTons   Decimal      @default(0.00) @db.Decimal(10, 2)
+  status              EntityStatus @default(ACTIVE)
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  driver             Driver?             @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  sales              Sale[]
+  weighbridgeTickets WeighbridgeTicket[]
+  dispatches         Dispatch[]
+
+  @@unique([companyId, vehicleNumber])
+  @@index([companyId])
+  @@index([vehicleNumber])
+  @@map("vehicles")
+}
+
+model MaterialCategory {
+  id          String   @id @default(uuid())
+  name        String // Aggregates, Sand, Boulders, Finished Goods
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  materials Material[]
+
+  @@map("material_categories")
+}
+
+model Unit {
+  id        String   @id @default(uuid())
+  name      String // Ton, Kilogram, Cubic Meter, Load, Piece
+  code      String   @unique // TON, KG, CUM, LOAD, PCS
+  symbol    String
+  createdAt DateTime @default(now())
+
+  materials     Material[]
+  saleItems     SaleItem[]
+  purchaseItems PurchaseItem[]
+
+  @@map("units")
+}
+
+model Material {
+  id             String       @id @default(uuid())
+  companyId      String
+  categoryId     String?
+  unitId         String
+  name           String // 20mm Metal, 12mm Metal, 6mm Metal, Crusher Dust, M-Sand, P-Sand
+  code           String
+  description    String?
+  hsnCode        String?
+  defaultRate    Decimal      @db.Decimal(10, 2)
+  taxRatePercent Decimal      @default(5.00) @db.Decimal(5, 2) // GST / Tax %
+  minStockLevel  Decimal      @default(0.00) @db.Decimal(10, 2)
+  isProduced     Boolean      @default(true) // Whether it is crushed in-house
+  status         EntityStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category           MaterialCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  unit               Unit                @relation(fields: [unitId], references: [id])
+  saleItems          SaleItem[]
+  purchaseItems      PurchaseItem[]
+  stockMovements     StockMovement[]
+  weighbridgeTickets WeighbridgeTicket[]
+  stockTransfers     StockTransfer[]
+  productionInputs   ProductionEntry[]   @relation("ProductionInputMaterial")
+  productionOutputs  ProductionOutput[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@index([name])
+  @@map("materials")
+}
+
+model StockLocation {
+  id          String       @id @default(uuid())
+  companyId   String
+  branchId    String?
+  name        String // Crusher Yard, Stockpile A, Screen Bay 1
+  code        String
+  description String?
+  status      EntityStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch            Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  stockMovements    StockMovement[]
+  sourceTransfers   StockTransfer[]   @relation("SourceLocation")
+  destTransfers     StockTransfer[]   @relation("DestLocation")
+  purchases         Purchase[]
+  productionEntries ProductionEntry[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("stock_locations")
+}
+
+// --------------------------------------------------------
+// OPERATIONS: WEIGHBRIDGE & DISPATCH
+// --------------------------------------------------------
+
+model WeighbridgeTicket {
+  id              String            @id @default(uuid())
+  companyId       String
+  branchId        String?
+  ticketNumber    String
+  vehicleId       String
+  customerId      String?
+  driverId        String?
+  materialId      String?
+  grossWeightKg   Decimal           @default(0.00) @db.Decimal(10, 2)
+  tareWeightKg    Decimal           @default(0.00) @db.Decimal(10, 2)
+  netWeightKg     Decimal           @default(0.00) @db.Decimal(10, 2)
+  firstWeighTime  DateTime?
+  secondWeighTime DateTime?
+  status          WeighbridgeStatus @default(OPEN)
+  operatorId      String?
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  vehicle  Vehicle   @relation(fields: [vehicleId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  driver   Driver?   @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  material Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+  operator User?     @relation("TicketOperator", fields: [operatorId], references: [id], onDelete: SetNull)
+  sale     Sale?
+
+  @@unique([companyId, ticketNumber])
+  @@index([companyId])
+  @@index([vehicleId])
+  @@index([status])
+  @@index([ticketNumber])
+  @@map("weighbridge_tickets")
+}
+
+model Dispatch {
+  id             String         @id @default(uuid())
+  companyId      String
+  branchId       String?
+  dispatchNumber String
+  gatePassNumber String
+  saleId         String         @unique
+  vehicleId      String
+  driverId       String?
+  status         DispatchStatus @default(PENDING)
+  dispatchedAt   DateTime?
+  exitNotes      String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+  driver  Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, dispatchNumber])
+  @@unique([companyId, gatePassNumber])
+  @@index([companyId])
+  @@map("dispatches")
+}
+
+// --------------------------------------------------------
+// SALES & BILLING
+// --------------------------------------------------------
+
+model Sale {
+  id                  String        @id @default(uuid())
+  companyId           String
+  branchId            String?
+  invoiceNumber       String
+  date                DateTime      @default(now())
+  customerId          String
+  vehicleId           String?
+  weighbridgeTicketId String?       @unique
+  subtotal            Decimal       @db.Decimal(12, 2)
+  taxAmount           Decimal       @default(0.00) @db.Decimal(12, 2)
+  discountAmount      Decimal       @default(0.00) @db.Decimal(12, 2)
+  grandTotal          Decimal       @db.Decimal(12, 2)
+  paidAmount          Decimal       @default(0.00) @db.Decimal(12, 2)
+  balanceAmount       Decimal       @default(0.00) @db.Decimal(12, 2)
+  paymentStatus       PaymentStatus @default(PAID)
+  paymentMethod       PaymentMethod @default(CASH)
+  status              SaleStatus    @default(COMPLETED)
+  cancellationReason  String?
+  createdById         String?
+  notes               String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  company           Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch            Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  customer          Customer           @relation(fields: [customerId], references: [id])
+  vehicle           Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  weighbridgeTicket WeighbridgeTicket? @relation(fields: [weighbridgeTicketId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("SaleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items             SaleItem[]
+  payments          SalePayment[]
+  dispatch          Dispatch?
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId])
+  @@index([customerId])
+  @@index([vehicleId])
+  @@index([date])
+  @@index([invoiceNumber])
+  @@index([status])
+  @@map("sales")
+}
+
+model SaleItem {
+  id             String  @id @default(uuid())
+  saleId         String
+  materialId     String
+  quantity       Decimal @db.Decimal(10, 3)
+  unitId         String
+  rate           Decimal @db.Decimal(10, 2)
+  taxRatePercent Decimal @default(0.00) @db.Decimal(5, 2)
+  taxAmount      Decimal @default(0.00) @db.Decimal(10, 2)
+  discountAmount Decimal @default(0.00) @db.Decimal(10, 2)
+  totalAmount    Decimal @db.Decimal(12, 2)
+
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id])
+  unit     Unit     @relation(fields: [unitId], references: [id])
+
+  @@index([saleId])
+  @@index([materialId])
+  @@map("sale_items")
+}
+
+model SalePayment {
+  id              String        @id @default(uuid())
+  saleId          String
+  amount          Decimal       @db.Decimal(12, 2)
+  paymentMethod   PaymentMethod
+  referenceNumber String?
+  paidAt          DateTime      @default(now())
+  notes           String?
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@index([saleId])
+  @@map("sale_payments")
+}
+
+// --------------------------------------------------------
+// PURCHASES & INVENTORY INWARD
+// --------------------------------------------------------
+
+model Purchase {
+  id                String         @id @default(uuid())
+  companyId         String
+  branchId          String?
+  invoiceNumber     String
+  supplierInvoiceNo String?
+  date              DateTime       @default(now())
+  supplierId        String
+  locationId        String?
+  subtotal          Decimal        @db.Decimal(12, 2)
+  taxAmount         Decimal        @default(0.00) @db.Decimal(12, 2)
+  discountAmount    Decimal        @default(0.00) @db.Decimal(12, 2)
+  grandTotal        Decimal        @db.Decimal(12, 2)
+  paidAmount        Decimal        @default(0.00) @db.Decimal(12, 2)
+  balanceAmount     Decimal        @default(0.00) @db.Decimal(12, 2)
+  paymentStatus     PaymentStatus  @default(PAID)
+  paymentMethod     PaymentMethod  @default(BANK_TRANSFER)
+  status            PurchaseStatus @default(COMPLETED)
+  notes             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  company  Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch   Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  supplier Supplier          @relation(fields: [supplierId], references: [id])
+  location StockLocation?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  items    PurchaseItem[]
+  payments PurchasePayment[]
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId])
+  @@index([supplierId])
+  @@index([date])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id             String  @id @default(uuid())
+  purchaseId     String
+  materialId     String
+  quantity       Decimal @db.Decimal(10, 3)
+  unitId         String
+  rate           Decimal @db.Decimal(10, 2)
+  taxRatePercent Decimal @default(0.00) @db.Decimal(5, 2)
+  taxAmount      Decimal @default(0.00) @db.Decimal(10, 2)
+  totalAmount    Decimal @db.Decimal(12, 2)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id])
+  unit     Unit     @relation(fields: [unitId], references: [id])
+
+  @@index([purchaseId])
+  @@index([materialId])
+  @@map("purchase_items")
+}
+
+model PurchasePayment {
+  id              String        @id @default(uuid())
+  purchaseId      String
+  amount          Decimal       @db.Decimal(12, 2)
+  paymentMethod   PaymentMethod
+  referenceNumber String?
+  paidAt          DateTime      @default(now())
+  notes           String?
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseId])
+  @@map("purchase_payments")
+}
+
+// --------------------------------------------------------
+// INVENTORY & STOCK LEDGER
+// --------------------------------------------------------
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  companyId     String
+  materialId    String
+  locationId    String
+  movementType  StockMovementType
+  quantity      Decimal           @db.Decimal(10, 3) // Positive for inward, negative for outward
+  balanceAfter  Decimal           @db.Decimal(10, 3)
+  referenceType String? // SALE, PURCHASE, PRODUCTION, TRANSFER, ADJUSTMENT
+  referenceId   String?
+  notes         String?
+  createdAt     DateTime          @default(now())
+
+  company  Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  material Material      @relation(fields: [materialId], references: [id])
+  location StockLocation @relation(fields: [locationId], references: [id])
+
+  @@index([companyId])
+  @@index([materialId])
+  @@index([locationId])
+  @@index([movementType])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+model StockTransfer {
+  id               String   @id @default(uuid())
+  transferNumber   String   @unique
+  sourceLocationId String
+  destLocationId   String
+  materialId       String
+  quantity         Decimal  @db.Decimal(10, 3)
+  date             DateTime @default(now())
+  reason           String?
+  status           String   @default("COMPLETED")
+  createdAt        DateTime @default(now())
+
+  sourceLocation StockLocation @relation("SourceLocation", fields: [sourceLocationId], references: [id])
+  destLocation   StockLocation @relation("DestLocation", fields: [destLocationId], references: [id])
+  material       Material      @relation(fields: [materialId], references: [id])
+
+  @@map("stock_transfers")
+}
+
+// --------------------------------------------------------
+// PRODUCTION & CRUSHING RUNS
+// --------------------------------------------------------
+
+model ProductionEntry {
+  id              String           @id @default(uuid())
+  companyId       String
+  entryNumber     String           @unique
+  date            DateTime         @default(now())
+  machineName     String // Primary Jaw Crusher, Cone Crusher, VSI Crusher
+  operatorName    String?
+  locationId      String
+  inputMaterialId String // Raw Boulder 100T
+  inputQuantity   Decimal          @db.Decimal(10, 3)
+  wasteQuantity   Decimal          @default(0.00) @db.Decimal(10, 3)
+  status          ProductionStatus @default(COMPLETED)
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  company       Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  location      StockLocation      @relation(fields: [locationId], references: [id])
+  inputMaterial Material           @relation("ProductionInputMaterial", fields: [inputMaterialId], references: [id])
+  outputs       ProductionOutput[]
+
+  @@index([companyId])
+  @@map("production_entries")
+}
+
+model ProductionOutput {
+  id                String  @id @default(uuid())
+  productionEntryId String
+  materialId        String // 20mm, 12mm, 6mm, Dust
+  quantity          Decimal @db.Decimal(10, 3)
+
+  productionEntry ProductionEntry @relation(fields: [productionEntryId], references: [id], onDelete: Cascade)
+  material        Material        @relation(fields: [materialId], references: [id])
+
+  @@index([productionEntryId])
+  @@index([materialId])
+  @@map("production_outputs")
+}
+
+// --------------------------------------------------------
+// FINANCE, CASH & LEDGERS
+// --------------------------------------------------------
+
+model BankAccount {
+  id             String       @id @default(uuid())
+  companyId      String
+  bankName       String
+  accountNumber  String
+  ifscCode       String?
+  branchName     String?
+  currentBalance Decimal      @default(0.00) @db.Decimal(12, 2)
+  status         EntityStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  expenses Expense[]
+
+  @@unique([companyId, accountNumber])
+  @@index([companyId])
+  @@map("bank_accounts")
+}
+
+model CustomerLedger {
+  id              String                @id @default(uuid())
+  customerId      String
+  date            DateTime              @default(now())
+  transactionType LedgerTransactionType
+  referenceNumber String? // Invoice No or Payment Receipt No
+  description     String
+  debit           Decimal               @default(0.00) @db.Decimal(12, 2) // Sale amount increases customer receivable
+  credit          Decimal               @default(0.00) @db.Decimal(12, 2) // Payment amount decreases receivable
+  balance         Decimal               @db.Decimal(12, 2)
+  createdAt       DateTime              @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([date])
+  @@map("customer_ledger")
+}
+
+model SupplierLedger {
+  id              String                @id @default(uuid())
+  supplierId      String
+  date            DateTime              @default(now())
+  transactionType LedgerTransactionType
+  referenceNumber String? // Purchase Bill No or Payment Voucher No
+  description     String
+  debit           Decimal               @default(0.00) @db.Decimal(12, 2) // Payment decreases payable
+  credit          Decimal               @default(0.00) @db.Decimal(12, 2) // Purchase increases payable
+  balance         Decimal               @db.Decimal(12, 2)
+  createdAt       DateTime              @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId])
+  @@index([date])
+  @@map("supplier_ledger")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  paymentNumber   String        @unique
+  date            DateTime      @default(now())
+  type            String // INWARD (from Customer), OUTWARD (to Supplier)
+  partyType       String // CUSTOMER, SUPPLIER
+  customerId      String?
+  supplierId      String?
+  amount          Decimal       @db.Decimal(12, 2)
+  paymentMethod   PaymentMethod
+  bankAccountId   String?
+  referenceNumber String?
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier    Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  bankAccount BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([supplierId])
+  @@index([date])
+  @@map("payments")
+}
+
+model ExpenseCategory {
+  id          String   @id @default(uuid())
+  name        String // Fuel, Diesel, Machinery Maintenance, Electricity, Salary, Statutory
+  description String?
+  createdAt   DateTime @default(now())
+
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id            String        @id @default(uuid())
+  companyId     String
+  expenseNumber String
+  date          DateTime      @default(now())
+  categoryId    String
+  amount        Decimal       @db.Decimal(12, 2)
+  paymentMethod PaymentMethod @default(CASH)
+  bankAccountId String?
+  paidTo        String?
+  description   String
+  attachmentUrl String?
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  bankAccount BankAccount?    @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, expenseNumber])
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([date])
+  @@map("expenses")
+}
+
+// --------------------------------------------------------
+// AUDIT LOGS, NOTIFICATIONS & SETTINGS
+// --------------------------------------------------------
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  companyId String
+  userId    String?
+  action    String // LOGIN, CREATE, UPDATE, CANCEL, PRICE_CHANGE, STOCK_ADJUST
+  module    String // SALES, STOCK, WEIGHBRIDGE, FINANCE, USERS
+  recordId  String?
+  oldValue  String?  @db.Text
+  newValue  String?  @db.Text
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([module])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Reminder {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  dueDate     DateTime?
+  isCompleted Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("reminders")
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  companyId String
+  key       String
+  value     String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, key])
+  @@index([companyId])
+  @@map("settings")
+}
+
+model NumberSequence {
+  id         String @id @default(uuid())
+  companyId  String
+  type       String // SALE, PURCHASE, WEIGHBRIDGE, RECEIPT, PAYMENT, EXPENSE, GATEPASS
+  prefix     String // e.g. "SALE-", "WB-", "GP-"
+  nextNumber Int    @default(1)
+  padLength  Int    @default(6)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, type])
+  @@index([companyId])
+  @@map("number_sequences")
+}
+
+// ========================================================
+// ERP: MULTI-COMPANY DOUBLE-ENTRY ACCOUNTING & PRODUCTION COSTING
+// (Bita: quarry + crusher plant | Kohinoor: washing plant)
+// Every transactional table carries companyId and is queried with it.
+// Money: Decimal(14,2). Quantity: Decimal(14,3). Unit cost: Decimal(14,4).
+// ========================================================
+
+enum CompanyBusinessType {
+  QUARRY_PLANT
+  WASHING_PLANT
+}
+
+enum DivisionCode {
+  QUARRY
+  PLANT
+  VEHICLE
+  SALES
+  ADMIN
+}
+
+enum LedgerGroup {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  DIRECT_EXPENSE
+  INDIRECT_EXPENSE
+}
+
+// What a ledger is used for; drives voucher validation (e.g. Contra = cash/bank only,
+// STOCK ledgers can only move through purchase / production / sales so they stay equal to item valuation).
+enum LedgerNature {
+  GENERAL
+  CASH
+  BANK
+  CUSTOMER
+  SUPPLIER
+  STOCK
+}
+
+enum ItemCategory {
+  RAW_MATERIAL
+  CONSUMABLE
+  FINISHED_GOOD
+}
+
+enum BatchType {
+  WASHING
+  BLASTING
+  PLANT_PROCESSING
+}
+
+enum VoucherType {
+  PURCHASE
+  SALES
+  PAYMENT
+  RECEIPT
+  JOURNAL
+  CONTRA
+  PRODUCTION
+}
+
+enum VoucherStatus {
+  POSTED
+  CANCELLED
+}
+
+enum ItemMovementType {
+  OPENING
+  PURCHASE
+  PRODUCTION_IN
+  PRODUCTION_OUT
+  SALE
+}
+
+model Division {
+  id        String       @id @default(uuid())
+  companyId String
+  code      DivisionCode
+  name      String
+  createdAt DateTime     @default(now())
+
+  company  Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vouchers Voucher[]
+  entries  VoucherEntry[]
+  batches  ProductionBatch[]
+
+  @@unique([companyId, code])
+  @@index([companyId])
+  @@map("divisions")
+}
+
+model Ledger {
+  id              String        @id @default(uuid())
+  companyId       String
+  name            String
+  group           LedgerGroup
+  nature          LedgerNature  @default(GENERAL)
+  systemKey       String? // stable key the engine looks up: CASH, SALES, COGS, RAW_STONE_STOCK, ...
+  // Entries on this ledger are tagged with this division unless the line says otherwise
+  // (e.g. Drilling Charges -> QUARRY), so an expense and the batch that absorbs it share a division.
+  defaultDivision DivisionCode?
+  // Signed: positive = Debit, negative = Credit.
+  openingBalance  Decimal       @default(0) @db.Decimal(14, 2)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  entries       VoucherEntry[]
+  stockItems    Item[]
+  salesInvoices SalesInvoice[]
+  batchCosts    ProductionBatchCost[]
+
+  @@unique([companyId, name])
+  @@unique([companyId, systemKey])
+  @@index([companyId, group])
+  @@map("ledgers")
+}
+
+model Item {
+  id            String       @id @default(uuid())
+  companyId     String
+  code          String
+  name          String
+  category      ItemCategory
+  unit          String // CFT, Load, Nos, Meter, Ton
+  stockLedgerId String // the STOCK-nature asset ledger that carries this item's value
+  currentStock  Decimal      @default(0) @db.Decimal(14, 3)
+  stockValue    Decimal      @default(0) @db.Decimal(14, 2)
+  avgCost       Decimal      @default(0) @db.Decimal(14, 4) // = stockValue / currentStock (weighted average)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  company      Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  stockLedger  Ledger                  @relation(fields: [stockLedgerId], references: [id])
+  movements    ItemMovement[]
+  batchInputs  ProductionBatchInput[]
+  batchOutputs ProductionBatchOutput[]
+  invoiceItems SalesInvoiceItem[]
+
+  @@unique([companyId, code])
+  @@unique([companyId, name])
+  @@index([companyId, category])
+  @@map("items")
+}
+
+// Immutable stock ledger; drives the Stock Summary report.
+model ItemMovement {
+  id           String           @id @default(uuid())
+  // Insert order (taken after the item row lock), so "later movement" checks are exact.
+  seq          Int              @unique @default(autoincrement())
+  companyId    String
+  itemId       String
+  date         DateTime         @db.Date
+  type         ItemMovementType
+  qtyIn        Decimal          @default(0) @db.Decimal(14, 3)
+  qtyOut       Decimal          @default(0) @db.Decimal(14, 3)
+  value        Decimal          @db.Decimal(14, 2) // value moved (always positive)
+  rate         Decimal          @db.Decimal(14, 4)
+  balanceQty   Decimal          @db.Decimal(14, 3)
+  balanceValue Decimal          @db.Decimal(14, 2)
+  voucherId    String?
+  batchId      String?
+  createdAt    DateTime         @default(now())
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  item    Item             @relation(fields: [itemId], references: [id])
+  voucher Voucher?         @relation(fields: [voucherId], references: [id])
+  batch   ProductionBatch? @relation(fields: [batchId], references: [id])
+
+  @@index([companyId, itemId, date])
+  @@map("item_movements")
+}
+
+model ProductionBatch {
+  id                 String    @id @default(uuid())
+  companyId          String
+  divisionId         String
+  batchNumber        String
+  batchType          BatchType
+  date               DateTime  @db.Date
+  inputQty           Decimal   @default(0) @db.Decimal(14, 3)
+  holesDrilled       Int?
+  wastagePct         Decimal?  @db.Decimal(6, 3)
+  yieldRatioPct      Decimal?  @db.Decimal(7, 3)
+  estimatedOutputQty Decimal?  @db.Decimal(14, 3)
+  wastageQty         Decimal   @default(0) @db.Decimal(14, 3)
+  outputQty          Decimal   @db.Decimal(14, 3)
+  inputCost          Decimal   @db.Decimal(14, 2)
+  directCost         Decimal   @db.Decimal(14, 2)
+  totalCost          Decimal   @db.Decimal(14, 2)
+  unitCost           Decimal   @db.Decimal(14, 4)
+  notes              String?
+  voucherId          String    @unique
+  createdById        String?
+  createdAt          DateTime  @default(now())
+
+  company     Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  division    Division                @relation(fields: [divisionId], references: [id])
+  voucher     Voucher                 @relation(fields: [voucherId], references: [id])
+  createdBy   User?                   @relation("BatchCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  inputs      ProductionBatchInput[]
+  outputs     ProductionBatchOutput[]
+  directCosts ProductionBatchCost[]
+  movements   ItemMovement[]
+
+  @@unique([companyId, batchNumber])
+  @@index([companyId, batchType, date])
+  @@map("production_batches")
+}
+
+model ProductionBatchInput {
+  id       String  @id @default(uuid())
+  batchId  String
+  itemId   String
+  qty      Decimal @db.Decimal(14, 3)
+  unitCost Decimal @db.Decimal(14, 4)
+  value    Decimal @db.Decimal(14, 2)
+
+  batch ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  item  Item            @relation(fields: [itemId], references: [id])
+
+  @@index([batchId])
+  @@map("production_batch_inputs")
+}
+
+model ProductionBatchOutput {
+  id                String  @id @default(uuid())
+  batchId           String
+  itemId            String
+  splitPct          Decimal @db.Decimal(6, 3)
+  qty               Decimal @db.Decimal(14, 3)
+  allocatedUnitCost Decimal @db.Decimal(14, 4)
+  value             Decimal @db.Decimal(14, 2)
+
+  batch ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  item  Item            @relation(fields: [itemId], references: [id])
+
+  @@index([batchId])
+  @@map("production_batch_outputs")
+}
+
+// Direct costs absorbed into the batch (drilling, blasting labour, washing labour, power/water).
+model ProductionBatchCost {
+  id       String  @id @default(uuid())
+  batchId  String
+  ledgerId String
+  amount   Decimal @db.Decimal(14, 2)
+
+  batch  ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  ledger Ledger          @relation(fields: [ledgerId], references: [id])
+
+  @@index([batchId])
+  @@map("production_batch_costs")
+}
+
+model Voucher {
+  id            String        @id @default(uuid())
+  companyId     String
+  divisionId    String
+  voucherType   VoucherType
+  voucherNumber String
+  date          DateTime      @db.Date
+  referenceNo   String?
+  narration     String?
+  totalAmount   Decimal       @db.Decimal(14, 2) // sum of debits (= sum of credits)
+  status        VoucherStatus @default(POSTED)
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelReason  String?
+  createdById   String?
+  createdAt     DateTime      @default(now())
+
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  division     Division         @relation(fields: [divisionId], references: [id])
+  createdBy    User?            @relation("VoucherCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  entries      VoucherEntry[]
+  movements    ItemMovement[]
+  batch        ProductionBatch?
+  salesInvoice SalesInvoice?
+
+  @@unique([companyId, voucherType, voucherNumber])
+  @@index([companyId, date])
+  @@map("vouchers")
+}
+
+// companyId / date / divisionId are copied from the voucher (entry-level divisionId may differ,
+// e.g. transport income on a sales voucher is tagged VEHICLE) so reports aggregate on one table.
+model VoucherEntry {
+  id           String   @id @default(uuid())
+  voucherId    String
+  companyId    String
+  divisionId   String
+  date         DateTime @db.Date
+  ledgerId     String
+  debitAmount  Decimal  @default(0) @db.Decimal(14, 2)
+  creditAmount Decimal  @default(0) @db.Decimal(14, 2)
+  lineNo       Int
+
+  voucher  Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  division Division @relation(fields: [divisionId], references: [id])
+  ledger   Ledger   @relation(fields: [ledgerId], references: [id])
+
+  @@index([companyId, ledgerId, date])
+  @@index([companyId, divisionId, date])
+  @@index([voucherId])
+  @@map("voucher_entries")
+}
+
+model SalesInvoice {
+  id               String   @id @default(uuid())
+  companyId        String
+  invoiceNumber    String
+  date             DateTime @db.Date
+  customerLedgerId String
+  vehicleNo        String?
+  totalAmount      Decimal  @db.Decimal(14, 2)
+  voucherId        String   @unique
+  createdAt        DateTime @default(now())
+
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  customerLedger Ledger             @relation(fields: [customerLedgerId], references: [id])
+  voucher        Voucher            @relation(fields: [voucherId], references: [id])
+  items          SalesInvoiceItem[]
+
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId, date])
+  @@map("sales_invoices")
+}
+
+// Customer sees only billedRate (= baseRate + transportRate); transport is split internally.
+model SalesInvoiceItem {
+  id            String  @id @default(uuid())
+  invoiceId     String
+  itemId        String
+  qty           Decimal @db.Decimal(14, 3)
+  baseRate      Decimal @db.Decimal(14, 2)
+  transportRate Decimal @default(0) @db.Decimal(14, 2)
+  billedRate    Decimal @db.Decimal(14, 2)
+  lineTotal     Decimal @db.Decimal(14, 2)
+  costValue     Decimal @db.Decimal(14, 2) // COGS at weighted average
+
+  invoice SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  item    Item         @relation(fields: [itemId], references: [id])
+
+  @@index([invoiceId])
+  @@map("sales_invoice_items")
+}
