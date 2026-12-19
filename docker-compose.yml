@@ -1,0 +1,53 @@
+# QuarryDex on Coolify: Build pack "Docker Compose", compose file /docker-compose.yml.
+# Coolify fills SERVICE_* variables itself (generated passwords, the frontend's domain);
+# see them under the resource's Environment Variables. Only the frontend gets a public domain.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quarrydex
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: quarrydex
+    volumes:
+      - quarrydex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quarrydex -d quarrydex"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://quarrydex:${SERVICE_PASSWORD_POSTGRES}@db:5432/quarrydex?schema=public
+      JWT_SECRET: ${SERVICE_PASSWORD_64_JWT}
+      ERP_JWT_EXPIRES_IN: 12h
+      # First super admin password (login ID "superadmin"). Read it in Coolify, then change it in the app.
+      ERP_SEED_PASSWORD: ${SERVICE_PASSWORD_SUPERADMIN}
+      BUSINESS_TZ: Asia/Kolkata
+      # Development user picker stays OFF on a server (NODE_ENV=production disables it anyway).
+      ERP_DEV_LOGIN: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        BACKEND_INTERNAL_URL: http://backend:4000
+    restart: unless-stopped
+    environment:
+      SERVICE_FQDN_FRONTEND_3000: ""
+      BACKEND_INTERNAL_URL: http://backend:4000
+    depends_on:
+      - backend
+
+volumes:
+  quarrydex-db:

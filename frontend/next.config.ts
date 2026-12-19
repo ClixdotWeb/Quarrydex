@@ -1,5 +1,9 @@
 import type { NextConfig } from 'next';
 
+// In Docker / Coolify the browser calls the frontend's own /api, and Next forwards it to the backend
+// container (one domain, no CORS). Locally NEXT_PUBLIC_API_URL usually points straight at :4000 instead.
+const backend = process.env.BACKEND_INTERNAL_URL || 'http://localhost:4000';
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   eslint: {
@@ -7,6 +11,9 @@ const nextConfig: NextConfig = {
   },
   typescript: {
     ignoreBuildErrors: false,
+  },
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: `${backend}/api/:path*` }];
   },
 };
 
