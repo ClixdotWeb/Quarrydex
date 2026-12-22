@@ -666,5 +666,89 @@ export class ReportsService {
     for (const c of companies) reports.push({ company: { id: c.id, name: c.name }, report: await fn(c.id) });
     return reports;
   }
+
+  /** Every ledger of the given natures / groups (zero balances included) — Parties, Bank, Accounts screens. */
+  async balances(companyId: string, q: { from?: string; to?: string; nature?: string; group?: string }) {
+    const to = q.to ?? today();
+    const from = q.from ?? FAR_PAST;
+    const natures = q.nature ? q.nature.split(',').map((x) => x.trim().toUpperCase()) : null;
+    const groups = q.group ? q.group.split(',').map((x) => x.trim().toUpperCase()) : null;
+    const meta = new Map(
+      (await this.prisma.ledger.findMany({ where: { companyId }, select: { id: true, isActive: true, systemKey: true, defaultDivision: true } })).map((l) => [l.id, l]),
+    );
+    const rows = (await this.ledgerBalances(companyId, from, to))
+      .filter((r) => (!natures || natures.includes(r.nature)) && (!groups || groups.includes(r.group)))
+      .map((r) => ({
+        ledgerId: r.id,
+        name: r.name,
+        group: r.group,
+        nature: r.nature,
+        isActive: meta.get(r.id)?.isActive ?? true,
+        system: !!meta.get(r.id)?.systemKey,
+        opening: r.opening,
+        debit: r.debit,
+        credit: r.credit,
+        closing: r.closing, // signed: + Dr, − Cr
+      }));
+    return { from: q.from ?? null, to, rows };
+  }
+
+  /** Sale bills (sales invoices) with customer, items and status. */
+  async salesRegister(companyId: string, q: { from?: string; to?: string }) {
+    const to = q.to ?? today();
+    const invoices = await this.prisma.salesInvoice.findMany({
+      where: { companyId, date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } },
+      include: {
+        customerLedger: { select: { id: true, name: true, nature: true } },
+        voucher: { select: { id: true, status: true, voucherNumber: true } },
+        items: { include: { item: { select: { name: true, unit: true } } } },
+      },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    });
+    return invoices.map((i) => ({
+      id: i.id,
+      invoiceNumber: i.invoiceNumber,
+      date: i.date,
+      customerId: i.customerLedger.id,
+      customer: i.customerLedger.name,
+      paidNow: i.customerLedger.nature !== 'CUSTOMER', // billed straight to cash / bank
+      vehicleNo: i.vehicleNo,
+      total: i.totalAmount,
+      status: i.voucher.status,
+      voucherId: i.voucher.id,
+      lines: i.items.map((l: any) => ({ item: l.item.name, unit: l.item.unit, qty: l.qty })),
+    }));
+  }
+
+  /** Purchase bills: supplier (the credited ledger), items bought and amount. */
+  async purchaseRegister(companyId: string, q: { from?: string; to?: string }) {
+    const to = q.to ?? today();
+    const vouchers = await this.prisma.voucher.findMany({
+      where: { companyId, voucherType: 'PURCHASE', date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } },
+      include: {
+        entries: { where: { creditAmount: { gt: 0 } }, include: { ledger: { select: { id: true, name: true, nature: true } } } },
+        movements: { where: { qtyIn: { gt: 0 } }, include: { item: { select: { name: true, unit: true } } } },
+      },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    });
+    return vouchers.map((v) => {
+      const party = v.entries[0]?.ledger;
+      return {
+        id: v.id,
+        voucherNumber: v.voucherNumber,
+        date: v.date,
+        supplierInvoiceNo: v.referenceNo,
+        supplierId: party?.id ?? null,
+        supplier: party?.name ?? '—',
+        paidNow: party ? party.nature !== 'SUPPLIER' : false,
+        total: v.totalAmount,
+        status: v.status,
+        narration: v.narration,
+        lines: v.movements.map((m) => ({ item: m.item.name, unit: m.item.unit, qty: m.qtyIn, value: m.value })),
+      };
+    });
+  }
 }
 

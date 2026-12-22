@@ -6,6 +6,8 @@ const backend = process.env.BACKEND_INTERNAL_URL || 'http://localhost:4000';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // A second build folder lets the UI tests run against a test backend without touching the normal build.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   eslint: {
     ignoreDuringBuilds: true,
   },

@@ -227,7 +227,7 @@ function Shortcuts() {
       {warning && <p className="mt-2 text-xs text-amber-700">{warning}</p>}
       <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Inside forms: <Kbd>Enter</Kbd> next field · <Kbd>Ctrl+Enter</Kbd> save · <Kbd>Esc</Kbd> back · <Kbd>Alt+H</Kbd> Gateway
+          Inside forms: <Kbd>Enter</Kbd> next field · <Kbd>Ctrl+A</Kbd> (or <Kbd>Ctrl+Enter</Kbd>) save · <Kbd>Esc</Kbd> back · <Kbd>Alt+H</Kbd> Gateway
         </span>
         <Btn
           variant="outline"

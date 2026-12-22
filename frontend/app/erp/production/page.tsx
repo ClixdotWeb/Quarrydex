@@ -54,7 +54,7 @@ export default function ProductionPage() {
       <PageHeader
         title="Production Batch"
         subtitle="Input → wastage / yield → finished stock. The cost of wastage is absorbed into the output."
-        keys={tabs.length > 1 ? 'Alt+1 / Alt+2 switch · Ctrl+Enter save' : 'Ctrl+Enter save'}
+        keys={tabs.length > 1 ? 'Alt+1 / Alt+2 switch · Ctrl+A save' : 'Ctrl+A save'}
         actions={
           <>
             <Link href="/erp/production/register" className="text-sm text-muted-foreground underline-offset-2 hover:underline">
@@ -321,7 +321,7 @@ function ProcessingForm({ cfg, batchType, onSaved }: { cfg: Config; batchType: '
           )}
           <ErrorBox error={saveErr} />
           <Btn className="w-full" onClick={save} busy={busy} disabled={!ready || !preview.data}>
-            Save batch (Ctrl+Enter)
+            Save batch (Ctrl+A)
           </Btn>
         </PreviewPanel>
       </div>
@@ -421,7 +421,7 @@ function BlastingForm({ cfg, onSaved }: { cfg: Config; onSaved: () => void }) {
             <Field label="Division">
               <DivisionSelect value={division} onChange={setDivision} />
             </Field>
-            <Field label="Holes drilled (kuzhi)">
+            <Field label="Holes drilled">
               <NumInput autoFocus value={holes} onChange={(e) => setHoles(e.target.value.replace('.', ''))} />
             </Field>
             <Field label="Yield ratio %" hint={d.yieldRatioPct !== undefined ? `Default ${d.yieldRatioPct}% (≈90–120 per 100 holes)` : 'No default set'}>
@@ -482,7 +482,7 @@ function BlastingForm({ cfg, onSaved }: { cfg: Config; onSaved: () => void }) {
           )}
           <ErrorBox error={saveErr} />
           <Btn className="w-full" onClick={save} busy={busy} disabled={!ready || !preview.data}>
-            Save blast (Ctrl+Enter)
+            Save blast (Ctrl+A)
           </Btn>
         </PreviewPanel>
       </div>

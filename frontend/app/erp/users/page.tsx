@@ -160,7 +160,7 @@ function UserDialog({ user, self, onClose, onSaved }: { user: U | null; self: bo
             Cancel (Esc)
           </Btn>
           <Btn onClick={save} busy={busy} disabled={user ? false : !username || !fullName || !email || password.length < 8}>
-            Save (Ctrl+Enter)
+            Save (Ctrl+A)
           </Btn>
         </div>
       </div>

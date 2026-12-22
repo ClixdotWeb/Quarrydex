@@ -25,6 +25,7 @@ export function LineItems<R extends { key: number; itemId: string | null }>({
   computed,
   computedLabel,
   firstAutoFocus,
+  unitCol,
 }: {
   rows: R[];
   setRows: (fn: (rs: R[]) => R[]) => void;
@@ -34,8 +35,10 @@ export function LineItems<R extends { key: number; itemId: string | null }>({
   computed: (r: R) => React.ReactNode;
   computedLabel: string;
   firstAutoFocus?: boolean;
+  /** Optional column right after the item, e.g. a CFT / Load unit choice. */
+  unitCol?: { label: string; width: string; render: (r: R, update: (patch: Partial<R>) => void) => React.ReactNode };
 }) {
-  const grid = { gridTemplateColumns: `minmax(12rem,1fr) ${cols.map((c) => c.width).join(' ')} 8rem 2rem` };
+  const grid = { gridTemplateColumns: `minmax(12rem,1fr) ${unitCol ? unitCol.width + ' ' : ''}${cols.map((c) => c.width).join(' ')} 8rem 2rem` };
   const update = (key: number, patch: Partial<R>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addRow = () => {
     setRows((rs) => [...rs, newRow()]);
@@ -49,6 +52,7 @@ export function LineItems<R extends { key: number; itemId: string | null }>({
     <div>
       <div className="grid items-center gap-2 border-b border-border pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" style={grid}>
         <span>Item</span>
+        {unitCol && <span>{unitCol.label}</span>}
         {cols.map((c) => (
           <span key={c.key} className="text-right">
             {c.label}
@@ -61,6 +65,7 @@ export function LineItems<R extends { key: number; itemId: string | null }>({
         {rows.map((r, i) => (
           <div key={r.key} data-line-item className="grid items-center gap-2 py-1.5" style={grid}>
             <Picker options={itemOptions} value={r.itemId} onChange={(id) => update(r.key, { itemId: id } as Partial<R>)} placeholder="Type item…" autoFocus={firstAutoFocus && i === 0} />
+            {unitCol && <div className="min-w-0">{unitCol.render(r, (patch) => update(r.key, patch))}</div>}
             {cols.map((c, ci) => (
               <NumInput
                 key={c.key}

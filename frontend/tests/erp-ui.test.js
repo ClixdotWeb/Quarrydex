@@ -3,7 +3,7 @@
 const { chromium } = require('playwright-core');
 const path = require('path');
 
-const BASE = 'http://localhost:3000';
+const BASE = process.env.UI_BASE || 'http://localhost:3000';
 const PW = process.env.ERP_SEED_PASSWORD;
 const SHOTS = path.join(__dirname, 'erp-ui-shots');
 let failures = 0;
@@ -56,15 +56,28 @@ let browser, page;
   await page.keyboard.press('F9');
   await page.waitForURL('**/erp/purchase');
   const supplier = page.getByRole('combobox', { name: /supplier/i });
-  await pick(supplier, 'Podi Supplier');
+  await pick(supplier, 'Dust Supplier');
   const itemBox = page.locator('[data-line-item] input[role="combobox"]').first();
-  await pick(itemBox, 'Podi');
+  await pick(itemBox, 'Quarry Dust');
   await page.getByLabel('Qty').first().fill('100');
   await page.getByLabel('Rate').first().fill('50');
   await waitText('Total ₹ 5,000.00');
   await page.keyboard.press('Control+Enter');
   await waitText('Saved PUR-');
   ok(true, 'purchase saved with Ctrl+Enter (5,000.00)');
+  // Quarry Dust by the Load, saved with Ctrl+A (Tally)
+  await pick(page.getByRole('combobox', { name: /supplier/i }), 'Dust Supplier');
+  await pick(page.locator('[data-line-item] input[role="combobox"]').first(), 'Quarry Dust');
+  await page.getByLabel('Unit', { exact: true }).first().selectOption({ label: 'Load' });
+  await page.getByLabel('Qty').first().fill('2');
+  await page.getByLabel('Rate').first().fill('5000');
+  await waitText('stock +200 CFT');
+  await waitText('Total ₹ 10,000.00');
+  ok(true, 'Quarry Dust in Load: 2 Load shows +200 CFT stock, ₹10,000');
+  await page.getByLabel('Rate').first().focus();
+  await page.keyboard.press('Control+a');
+  await waitText('for ₹ 10,000.00');
+  ok(true, 'purchase saved with Ctrl+A');
 
   console.log('\nC. Alt+F7 washing batch with live preview');
   await page.keyboard.press('Alt+F7');
@@ -73,7 +86,7 @@ let browser, page;
   await page.waitForTimeout(300);
   const combos = page.locator('main input[role="combobox"]');
   const shown = await combos.evaluateAll((els) => els.map((e) => e.value));
-  ok(shown[0] === 'Podi / M-Sand Dust' && shown[1] === 'M-Sand' && shown[2] === 'Clay Sand', 'default input and outputs are visible in the pickers', shown);
+  ok(shown[0] === 'Quarry Dust' && shown[1] === 'M-Sand' && shown[2] === 'Clay Sand', 'default input and outputs are visible in the pickers', shown);
   await page.getByLabel(/Input qty/).fill('100');
   await waitText('Cost per output unit');
   const prev = await page.locator('section', { hasText: 'Live cost preview' }).innerText();
@@ -127,7 +140,7 @@ let browser, page;
   ok((await ledgers.count()) === 3, 'third line added automatically');
   const thirdAmount = await page.locator('input[aria-label="Credit amount"]').last().inputValue();
   ok(thirdAmount === '50.00', 'auto line pre-filled with the 50.00 difference', thirdAmount);
-  await page.keyboard.type('Podi Supplier');
+  await page.keyboard.type('Dust Supplier');
   await page.waitForTimeout(150);
   await page.keyboard.press('Enter');
   await waitText('Balanced ✓');
@@ -196,7 +209,7 @@ let browser, page;
   await page.keyboard.press('Alt+F7');
   await page.waitForURL('**/erp/production');
   await waitText('Daily blasting');
-  await page.getByLabel('Holes drilled (kuzhi)').fill('55');
+  await page.getByLabel('Holes drilled').fill('55');
   await page.waitForTimeout(200);
   const gel = await page.getByLabel(/^Gel/).inputValue();
   const wire = await page.getByLabel(/^Wire/).inputValue();
@@ -239,8 +252,8 @@ let browser, page;
   ok(/Today.s sales/i.test(dashText) && /Production/.test(dashText) && /To collect/.test(dashText), 'dashboard shows sales, production and to-collect sections');
   await shot('07-dashboard');
   const r1 = await page.goto(BASE + '/members/employees');
-  await waitText('Not connected yet');
-  ok(r1.status() === 200, 'old Employees screen is back, with the not-connected notice');
+  await waitText('ADD EMPLOYEE');
+  ok(r1.status() === 200 && !(await page.locator('body').innerText()).includes('Not connected yet'), 'old Employees screen works on real data (no notice)');
   ok((await page.goto(BASE + '/weighbridge')).status() === 404, 'weighbridge (old backend) stays removed for now');
   await page.evaluate(() => localStorage.removeItem('quarrydex_erp_token'));
   await page.goto(BASE + '/erp/daybook');
@@ -251,6 +264,40 @@ let browser, page;
   await waitText('Every washing, plant and blasting batch');
   const active = await page.locator('aside a:has(span.bg-\\[\\#FF5A36\\])').allInnerTexts();
   ok(active.length === 1 && /Production Register/.test(active[0]), 'only “Production Register” is active in the sidebar', active);
+
+  console.log('\nN. Classic screens on real data');
+  const classic = [
+    ['/members/parties', 'To receive (customers)'],
+    ['/members/bank', 'Cash in hand'],
+    ['/members/machineries', 'Primary Crusher'],
+    ['/particulars/products', 'Margin / unit'],
+    ['/sale/bill', 'Total sales'],
+    ['/purchase/bill', 'Total bought'],
+    ['/reports/cash', 'Closing balance'],
+    ['/reports/inc-expenses', 'Gross profit'],
+    ['/reports/accounts', 'Balanced ✓'],
+    ['/reports/activities', 'Entered by'],
+  ];
+  for (const [url, marker] of classic) {
+    await page.goto(BASE + url);
+    await waitText(marker);
+    const body = await page.locator('main').innerText();
+    ok(!/Not connected yet|sample figures/.test(body), `${url} shows real data (“${marker}”)`);
+  }
+  await shot('08-classic-accounts');
+  await page.goto(BASE + '/members/vehicles');
+  await waitText('ADD VEHICLE');
+  await page.getByRole('button', { name: 'ADD VEHICLE' }).click();
+  const reg = 'KL07UI' + Date.now().toString(36).slice(-4).toUpperCase();
+  await page.getByLabel('Name', { exact: true }).fill('Tipper UI');
+  await page.getByLabel('Registration no.').fill(reg);
+  await page.keyboard.press('Control+a');
+  await waitText(reg);
+  ok(true, 'vehicle added from the classic Vehicles screen (Ctrl+A)');
+  await shot('09-vehicles');
+  await page.goto(BASE + '/office/users');
+  await page.waitForURL('**/erp/users');
+  ok(true, 'Office → Users opens the real user list');
 
   console.log('\nM. Browser console');
   ok(consoleErrors.length === 0, 'no JavaScript errors in the console', consoleErrors.slice(0, 5));

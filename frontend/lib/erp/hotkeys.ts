@@ -99,7 +99,9 @@ export function useHotkeys(bindings: Record<string, (e: KeyboardEvent) => void>,
       if (paused) return;
       const combo = eventToCombo(e);
       if (!combo) return;
-      const fn = ref.current[combo];
+      // Tally: Ctrl+A accepts (saves) the screen. Any page that saves on Ctrl+Enter also saves on Ctrl+A;
+      // elsewhere Ctrl+A keeps its normal "select all".
+      const fn = ref.current[combo] ?? (combo === 'Ctrl+A' ? ref.current['Ctrl+Enter'] : undefined);
       if (fn) {
         e.preventDefault();
         e.stopPropagation();

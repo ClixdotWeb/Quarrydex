@@ -43,6 +43,15 @@ export default function SalesPage() {
 
   const customerOptions = useMemo(() => ledgerOptions(ledgers, (l) => ['CUSTOMER', 'CASH', 'BANK'].includes(l.nature)), [ledgers]);
   const itemOpts = useMemo(() => itemOptions(items, (i) => i.category === 'FINISHED_GOOD'), [items]);
+  // Picking an item fills its usual sale rate (Items → Edit) when the base rate is still empty.
+  const setRows = (fn: (rs: Line[]) => Line[]) =>
+    setLines((prev) =>
+      fn(prev).map((l) => {
+        const before = prev.find((p) => p.key === l.key);
+        const rate = l.itemId && items.find((i) => i.id === l.itemId)?.saleRate;
+        return l.itemId && before?.itemId !== l.itemId && !l.baseRate && rate ? { ...l, baseRate: String(Number(rate)) } : l;
+      }),
+    );
   const total = lines.reduce((s, l) => s + lineTotal(l), 0);
   const transport = lines.reduce((s, l) => s + transportPart(l), 0);
   const touched = lines.filter((l) => l.itemId || l.qty || l.baseRate);
@@ -91,7 +100,7 @@ export default function SalesPage() {
       <PageHeader
         title="Sales Invoice"
         subtitle="Vehicle rent is bundled into the rate: the customer sees one rate (base + transport) per line."
-        keys="Enter next · Ctrl+Enter save · Esc back"
+        keys="Enter next · Ctrl+A save · Esc back"
         actions={<Kbd>F8</Kbd>}
       />
       <Panel>
@@ -108,7 +117,7 @@ export default function SalesPage() {
         </div>
         <LineItems<Line>
           rows={lines}
-          setRows={setLines}
+          setRows={setRows}
           newRow={newLine}
           itemOptions={itemOpts}
           cols={[
@@ -144,7 +153,7 @@ export default function SalesPage() {
               Back (Esc)
             </Btn>
             <Btn onClick={save} busy={busy} disabled={!canSave}>
-              Save & print (Ctrl+Enter)
+              Save & print (Ctrl+A)
             </Btn>
           </div>
         </div>

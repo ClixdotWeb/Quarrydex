@@ -3,7 +3,7 @@
 import { clsx } from 'clsx';
 import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { notFound, useParams, useRouter } from 'next/navigation';
+import { notFound, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CreateLedgerDialog, Ledger, ledgerOptions, useLedgers } from '@/components/erp/masters';
 import { Picker } from '@/components/erp/Picker';
@@ -45,10 +45,15 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
   const { ledgers, reload: reloadLedgers } = useLedgers();
   const divisions = useData<{ id: string; code: string; name: string }[]>('/divisions');
   const [date, setDate] = useState(todayIST());
-  const [division, setDivision] = useState(cfg.defaultDivision);
+  // Opened from Employees / Vehicles / Machineries / Parties: ?dr=<ledger>&cr=<ledger>&division=VEHICLE&narration=...
+  const sp = useSearchParams();
+  const [division, setDivision] = useState(sp.get('division') || cfg.defaultDivision);
   const [referenceNo, setReferenceNo] = useState('');
-  const [narration, setNarration] = useState('');
-  const [rows, setRows] = useState<Row[]>([newRow('Dr'), newRow('Cr')]);
+  const [narration, setNarration] = useState(sp.get('narration') ?? '');
+  const [rows, setRows] = useState<Row[]>(() => [
+    { ...newRow('Dr'), ledgerId: sp.get('dr') || null },
+    { ...newRow('Cr'), ledgerId: sp.get('cr') || null },
+  ]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ id: string; voucherNumber: string } | null>(null);
@@ -144,7 +149,7 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
       <PageHeader
         title={cfg.title}
         subtitle={cfg.help}
-        keys="Enter next field · D/C flips side · Alt+A add line · Ctrl+Enter save · Esc back"
+        keys="Enter next field · D/C flips side · Alt+A add line · Ctrl+A save · Esc back"
         actions={<Kbd>{cfg.key}</Kbd>}
       />
       {saved && (
@@ -254,7 +259,7 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
               Back (Esc)
             </Btn>
             <Btn onClick={save} busy={busy} disabled={!canSave}>
-              Save voucher (Ctrl+Enter)
+              Save voucher (Ctrl+A)
             </Btn>
           </div>
         </div>

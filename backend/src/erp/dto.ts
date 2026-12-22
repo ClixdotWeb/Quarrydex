@@ -77,6 +77,17 @@ export class CreateItemDto {
   @IsString() @IsNotEmpty() stockLedgerId: string;
 }
 
+export class UpdateItemDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(120) name?: string;
+  /** Usual selling rate per unit ('' or null clears it). */
+  @IsOptional() @Transform(toStr) saleRate?: string | null;
+  /** Second buying unit, e.g. "Load" for Quarry Dust kept in CFT ('' clears it). */
+  @IsOptional() @IsString() @MaxLength(20) altUnit?: string;
+  /** How many stock units make one altUnit (e.g. 100 CFT per Load). */
+  @IsOptional() @Transform(toStr) altFactor?: string | null;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
 export class ItemOpeningDto {
   @NumField() qty: string;
   @NumField() rate: string;
@@ -105,6 +116,10 @@ export class PurchaseLineDto {
   @IsString() @IsNotEmpty() itemId: string;
   @NumField() qty: string;
   @NumField() rate: string;
+  /** true: qty and rate are in the item's second unit (e.g. Loads); stock is still kept in the main unit. */
+  @IsOptional() @IsBoolean() inAltUnit?: boolean;
+  /** Main units per alt unit for this line (e.g. this truck carried 110 CFT). Defaults to the item's factor. */
+  @IsOptional() @NumField() altFactor?: string;
 }
 
 export class CreatePurchaseDto {
@@ -212,4 +227,33 @@ export class ChangePasswordDto {
 export class ProductionDefaultsDto {
   /** Free-form JSON checked by ProductionService.updateDefaults (shape: ProductionDefaults). */
   @IsObject() defaults: Record<string, any>;
+}
+
+// ---------- employees / vehicles / machineries ----------
+export class CreateMemberDto {
+  @IsIn(['EMPLOYEE', 'VEHICLE', 'MACHINERY']) kind: 'EMPLOYEE' | 'VEHICLE' | 'MACHINERY';
+  @IsString() @IsNotEmpty() @MaxLength(80) name: string;
+  @IsOptional() @IsString() @MaxLength(40) code?: string;
+  @IsOptional() @IsString() @MaxLength(60) type?: string;
+  @IsOptional() @IsString() @MaxLength(20) phone?: string;
+  @IsOptional() @IsIn(['QUARRY', 'PLANT', 'VEHICLE', 'SALES', 'ADMIN']) division?: string;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+}
+
+export class UpdateMemberDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(80) name?: string;
+  @IsOptional() @IsString() @MaxLength(40) code?: string;
+  @IsOptional() @IsString() @MaxLength(60) type?: string;
+  @IsOptional() @IsString() @MaxLength(20) phone?: string;
+  @IsOptional() @IsIn(['QUARRY', 'PLANT', 'VEHICLE', 'SALES', 'ADMIN']) division?: string;
+  @IsOptional() @IsString() @MaxLength(300) notes?: string;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class BalancesQuery {
+  @IsOptional() @IsDate() from?: string;
+  @IsOptional() @IsDate() to?: string;
+  /** Comma list: CUSTOMER,SUPPLIER / CASH,BANK */
+  @IsOptional() @IsString() nature?: string;
+  @IsOptional() @IsString() group?: string;
 }

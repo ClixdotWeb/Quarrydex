@@ -62,10 +62,18 @@ export class VouchersService {
       const book = new StockBook(tx, u.companyId);
       await book.load(dto.lines.map((l) => l.itemId));
       const lines = dto.lines.map((l) => {
-        const q = qty(l.qty);
+        const entered = qty(l.qty);
         const r = d(l.rate);
-        if (q.lte(0) || r.lt(0)) throw new EngineError('Purchase quantity must be > 0 and rate ≥ 0.');
-        return { itemId: l.itemId, qty: q, value: money(q.times(r)) };
+        if (entered.lte(0) || r.lt(0)) throw new EngineError('Purchase quantity must be > 0 and rate ≥ 0.');
+        const value = money(entered.times(r)); // e.g. 6 Load × ₹4,500 = ₹27,000, whatever the CFT works out to
+        if (!l.inAltUnit) return { itemId: l.itemId, qty: entered, value };
+        // Bought in the second unit (Load): stock is kept in the main unit (CFT), so convert the quantity.
+        const item = book.item(l.itemId);
+        const factor = d(l.altFactor ?? item.altFactor ?? 0);
+        if (!item.altUnit || factor.lte(0)) {
+          throw new EngineError(`Set how many ${item.unit} make one Load for ${item.name} (Items → edit) before buying it by the load.`);
+        }
+        return { itemId: l.itemId, qty: qty(entered.times(factor)), value };
       });
       const total = sum(lines.map((l) => l.value));
       if (total.lte(0)) throw new EngineError('Purchase total must be greater than 0.');
@@ -230,7 +238,12 @@ export class VouchersService {
         ...(q.status ? { status: q.status as any } : {}),
         ...(q.from || q.to ? { date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), ...(q.to ? { lte: parseDate(q.to, 'to') } : {}) } } : {}),
       },
-      include: { division: { select: { code: true } }, salesInvoice: { select: { id: true, invoiceNumber: true } }, batch: { select: { id: true, batchNumber: true } } },
+      include: {
+        division: { select: { code: true } },
+        salesInvoice: { select: { id: true, invoiceNumber: true } },
+        batch: { select: { id: true, batchNumber: true } },
+        createdBy: { select: { fullName: true, username: true } },
+      },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: Math.min(q.take ?? 100, 500),
     });

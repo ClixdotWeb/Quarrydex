@@ -141,6 +141,7 @@ model Company {
   vouchers           Voucher[]
   voucherEntries     VoucherEntry[]
   salesInvoices      SalesInvoice[]
+  members            ErpMember[]
   branches           Branch[]
   users              User[]
   materials          Material[]
@@ -1105,6 +1106,7 @@ model Ledger {
   stockItems    Item[]
   salesInvoices SalesInvoice[]
   batchCosts    ProductionBatchCost[]
+  member        ErpMember?
 
   @@unique([companyId, name])
   @@unique([companyId, systemKey])
@@ -1123,6 +1125,10 @@ model Item {
   currentStock  Decimal      @default(0) @db.Decimal(14, 3)
   stockValue    Decimal      @default(0) @db.Decimal(14, 2)
   avgCost       Decimal      @default(0) @db.Decimal(14, 4) // = stockValue / currentStock (weighted average)
+  saleRate      Decimal?     @db.Decimal(14, 4) // usual selling rate per unit; pre-fills the sales invoice
+  // Second buying unit, e.g. Podi kept in CFT but often bought by the Load: 1 altUnit = altFactor units.
+  altUnit       String?
+  altFactor     Decimal?     @db.Decimal(14, 4)
   isActive      Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -1342,4 +1348,35 @@ model SalesInvoiceItem {
 
   @@index([invoiceId])
   @@map("sales_invoice_items")
+}
+
+enum MemberKind {
+  EMPLOYEE
+  VEHICLE
+  MACHINERY
+}
+
+// Employees, vehicles and machines. Each has its own ledger, so every rupee paid to a person or spent
+// on a vehicle / machine (diesel, repair, spare parts) shows on its own account.
+model ErpMember {
+  id        String        @id @default(uuid())
+  companyId String
+  kind      MemberKind
+  name      String
+  code      String? // employee ID, vehicle registration no., machine serial / model
+  type      String? // Driver, Operator / Tipper, JCB / Primary Crusher, Cone Crusher ...
+  phone     String?
+  division  DivisionCode?
+  notes     String?
+  ledgerId  String?       @unique
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ledger  Ledger? @relation(fields: [ledgerId], references: [id])
+
+  @@unique([companyId, kind, name])
+  @@index([companyId, kind])
+  @@map("erp_members")
 }

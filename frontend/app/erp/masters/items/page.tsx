@@ -7,6 +7,7 @@ import { Btn, Empty, ErrorBox, Field, Loading, NumInput, PageHeader, Panel, Sele
 import { erp, errMsg } from '@/lib/erp/api';
 import { inr, qtyFmt, rateFmt, todayIST } from '@/lib/erp/format';
 import { useHotkeys } from '@/lib/erp/hotkeys';
+import { EditItemDialog } from '@/components/erp/ItemDialogs';
 import { useErp } from '@/lib/erp/session';
 
 const CAT: Record<Item['category'], { label: string; tone: 'amber' | 'blue' | 'green' }> = {
@@ -20,6 +21,7 @@ export default function ItemsPage() {
   const { items, loading, error, reload } = useItems();
   const [creating, setCreating] = useState(false);
   const [opening, setOpening] = useState<Item | null>(null);
+  const [editing, setEditing] = useState<Item | null>(null);
   const showValue = can('reports.financial');
   useHotkeys({ 'Alt+C': () => can('masters.write') && setCreating(true) });
   const total = items.reduce((s, i) => s + Number(i.stockValue), 0);
@@ -47,6 +49,8 @@ export default function ItemsPage() {
                 <Th>Code</Th>
                 <Th>Category</Th>
                 <Th right>Stock</Th>
+                <Th>Also bought in</Th>
+                <Th right>Sale rate</Th>
                 {showValue && <Th right>Avg cost</Th>}
                 {showValue && <Th right>Value</Th>}
                 <Th />
@@ -61,9 +65,16 @@ export default function ItemsPage() {
                     <Tag tone={CAT[i.category].tone}>{CAT[i.category].label}</Tag>
                   </Td>
                   <Td right>{qtyFmt(i.currentStock, i.unit)}</Td>
+                  <Td className="text-xs text-muted-foreground">{i.altUnit ? `${i.altUnit} (1 = ${Number(i.altFactor)} ${i.unit})` : '—'}</Td>
+                  <Td right>{i.saleRate ? rateFmt(i.saleRate) : '—'}</Td>
                   {showValue && <Td right>{rateFmt(i.avgCost)}</Td>}
                   {showValue && <Td right>{inr(i.stockValue)}</Td>}
-                  <Td right>
+                  <Td right className="space-x-3 whitespace-nowrap">
+                    {can('masters.write') && (
+                      <button className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setEditing(i)}>
+                        Edit
+                      </button>
+                    )}
                     {can('masters.write') && Number(i.currentStock) === 0 && Number(i.stockValue) === 0 && (
                       <button className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setOpening(i)}>
                         Opening stock
@@ -74,7 +85,7 @@ export default function ItemsPage() {
               ))}
               {showValue && (
                 <tr className="font-semibold">
-                  <Td colSpan={5}>Total stock value</Td>
+                  <Td colSpan={7}>Total stock value</Td>
                   <Td right>{inr(total)}</Td>
                   <Td />
                 </tr>
@@ -88,6 +99,16 @@ export default function ItemsPage() {
           onClose={() => setCreating(false)}
           onCreated={() => {
             setCreating(false);
+            reload();
+          }}
+        />
+      )}
+      {editing && (
+        <EditItemDialog
+          item={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
             reload();
           }}
         />
@@ -163,7 +184,7 @@ function CreateItemDialog({ onClose, onCreated }: { onClose: () => void; onCreat
             Cancel (Esc)
           </Btn>
           <Btn onClick={save} busy={busy} disabled={!code || !name || !unit || !ledgerId}>
-            Create (Ctrl+Enter)
+            Create (Ctrl+A)
           </Btn>
         </div>
       </div>
@@ -211,7 +232,7 @@ function OpeningDialog({ item, onClose, onSaved }: { item: Item; onClose: () => 
             Cancel (Esc)
           </Btn>
           <Btn onClick={save} busy={busy} disabled={!qty || rate === ''}>
-            Save (Ctrl+Enter)
+            Save (Ctrl+A)
           </Btn>
         </div>
       </div>

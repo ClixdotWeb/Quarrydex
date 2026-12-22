@@ -28,6 +28,10 @@ export interface Item {
   avgCost: string;
   stockLedgerId: string;
   isActive: boolean;
+  saleRate?: string | null;
+  /** Second buying unit (e.g. Load for Quarry Dust kept in CFT): 1 altUnit = altFactor units. */
+  altUnit?: string | null;
+  altFactor?: string | null;
   stockLedger?: { id: string; name: string };
 }
 
@@ -179,7 +183,7 @@ export function CreateLedgerDialog({
             Cancel (Esc)
           </Btn>
           <Btn onClick={save} busy={busy} disabled={!name.trim()}>
-            Create (Ctrl+Enter)
+            Create (Ctrl+A)
           </Btn>
         </div>
       </div>

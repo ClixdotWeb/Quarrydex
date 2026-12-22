@@ -51,7 +51,7 @@ Inside forms: Enter = next field, Ctrl+Enter = save, Esc = back, Alt+H = Gateway
 
 Cancelling never deletes: the voucher stays, marked CANCELLED, and leaves every report; stock vouchers put the stock back. If a later stock entry touched the same items, cancel that one first.
 
-Seeded logins (password = `ERP_SEED_PASSWORD`): `superadmin`, `bita.admin`, `bita.accounts`, `bita.operator`, `kohinoor.admin`, `kohinoor.accounts`, `kohinoor.operator`.
+Seeded logins (password = `ERP_SEED_PASSWORD`): `superadmin`, `bita.manager` (Vishnu), `bita.accounts` (Anil), `bita.operator` (Shibu), `kohinoor.manager` (Arun), `kohinoor.accounts` (Deepa), `kohinoor.operator` (Rajesh).
 
 ### API
 | Area | Endpoints |

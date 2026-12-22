@@ -37,11 +37,16 @@ import {
   ProcessingBatchDto,
   ProductionDefaultsDto,
   SwitchCompanyDto,
+  UpdateItemDto,
   UpdateLedgerDto,
+  UpdateMemberDto,
+  CreateMemberDto,
+  BalancesQuery,
   UpdateUserDto,
 } from './dto';
 import { EngineError } from './engine/decimal';
 import { ErpAuthService, MastersService } from './services/auth-masters.service';
+import { MembersService } from './services/members.service';
 import { ProductionService } from './services/production.service';
 import { ReportsService } from './services/reports.service';
 import { VouchersService } from './services/vouchers.service';
@@ -82,6 +87,7 @@ export class ErpController {
     private readonly vouchers: VouchersService,
     private readonly production: ProductionService,
     private readonly reports: ReportsService,
+    private readonly membersSvc: MembersService,
   ) {}
 
   // ---------- auth ----------
@@ -174,6 +180,31 @@ export class ErpController {
     return this.masters.createItem(u.companyId, dto);
   }
 
+  @Patch('items/:id')
+  @RequirePermission('masters.write')
+  updateItem(@CurrentErpUser() u: ErpUser, @Param('id') id: string, @Body() dto: UpdateItemDto) {
+    return this.masters.updateItem(u.companyId, id, dto);
+  }
+
+  // ---------- employees / vehicles / machineries ----------
+  @Get('members')
+  @RequirePermission('masters.read')
+  members(@CurrentErpUser() u: ErpUser, @Query('kind') kind: string, @Query() q: DateRangeQuery) {
+    return this.membersSvc.list(u.companyId, kind, q);
+  }
+
+  @Post('members')
+  @RequirePermission('masters.write')
+  createMember(@CurrentErpUser() u: ErpUser, @Body() dto: CreateMemberDto) {
+    return this.membersSvc.create(u.companyId, dto);
+  }
+
+  @Patch('members/:id')
+  @RequirePermission('masters.write')
+  updateMember(@CurrentErpUser() u: ErpUser, @Param('id') id: string, @Body() dto: UpdateMemberDto) {
+    return this.membersSvc.update(u.companyId, id, dto);
+  }
+
   @Post('items/:id/opening')
   @RequirePermission('masters.write')
   itemOpening(@CurrentErpUser() u: ErpUser, @Param('id') id: string, @Body() dto: ItemOpeningDto) {
@@ -189,8 +220,9 @@ export class ErpController {
     @Query('to') to?: string,
     @Query('type') type?: string,
     @Query('status') status?: string,
+    @Query('take') take?: string,
   ) {
-    return this.vouchers.listVouchers(u.companyId, { from, to, type, status });
+    return this.vouchers.listVouchers(u.companyId, { from, to, type, status, take: Number(take) || undefined });
   }
 
   @Post('vouchers/:id/cancel')
@@ -209,6 +241,18 @@ export class ErpController {
   @RequirePermission('vouchers.write')
   createVoucher(@CurrentErpUser() u: ErpUser, @Body() dto: CreateVoucherDto) {
     return this.vouchers.createVoucher(u, dto);
+  }
+
+  @Get('purchases')
+  @RequirePermission('vouchers.read')
+  purchaseRegister(@CurrentErpUser() u: ErpUser, @Query() q: DateRangeQuery) {
+    return this.reports.purchaseRegister(u.companyId, q);
+  }
+
+  @Get('sales-invoices')
+  @RequirePermission('vouchers.read')
+  salesRegister(@CurrentErpUser() u: ErpUser, @Query() q: DateRangeQuery) {
+    return this.reports.salesRegister(u.companyId, q);
   }
 
   @Post('purchases')
@@ -323,6 +367,12 @@ export class ErpController {
   divisionPL(@CurrentErpUser() u: ErpUser, @Query() q: DateRangeQuery, @Query('consolidated') c?: string) {
     if (wantsConsolidated(u, c)) return this.reports.consolidated((id) => this.reports.divisionPL(id, q));
     return this.reports.divisionPL(u.companyId, q);
+  }
+
+  @Get('reports/balances')
+  @RequirePermission('reports.financial')
+  balances(@CurrentErpUser() u: ErpUser, @Query() q: BalancesQuery) {
+    return this.reports.balances(u.companyId, q);
   }
 
   @Get('reports/ledger/:id')

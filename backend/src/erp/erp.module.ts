@@ -5,6 +5,7 @@ import { ErpAuthGuard } from './common/erp-auth';
 import { PostingService } from './core/posting.service';
 import { ErpController, ErpErrorInterceptor } from './erp.controller';
 import { ErpAuthService, MastersService } from './services/auth-masters.service';
+import { MembersService } from './services/members.service';
 import { ProductionService } from './services/production.service';
 import { ReportsService } from './services/reports.service';
 import { VouchersService } from './services/vouchers.service';
@@ -23,6 +24,6 @@ function erpSecret() {
     }),
   ],
   controllers: [ErpController],
-  providers: [ErpAuthGuard, ErpErrorInterceptor, PostingService, ErpAuthService, MastersService, VouchersService, ProductionService, ReportsService],
+  providers: [ErpAuthGuard, ErpErrorInterceptor, PostingService, ErpAuthService, MastersService, VouchersService, ProductionService, ReportsService, MembersService],
 })
 export class ErpModule {}

@@ -172,7 +172,7 @@ function EditLedgerDialog({ ledger, onClose, onSaved }: { ledger: Ledger; onClos
             Cancel (Esc)
           </Btn>
           <Btn onClick={save} busy={busy}>
-            Save (Ctrl+Enter)
+            Save (Ctrl+A)
           </Btn>
         </div>
       </div>

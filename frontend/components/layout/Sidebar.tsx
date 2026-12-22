@@ -79,11 +79,11 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Users,
     defaultHref: '/members/parties',
     items: [
-      { name: 'Employees', href: '/members/employees', icon: UserCheck },
-      { name: 'Parties', href: '/members/parties', icon: Building2 },
-      { name: 'Vehicles', href: '/members/vehicles', icon: Truck },
-      { name: 'Machineries', href: '/members/machineries', icon: Cog },
-      { name: 'Bank', href: '/members/bank', icon: Landmark },
+      { name: 'Employees', href: '/members/employees', icon: UserCheck, perm: 'masters.read' },
+      { name: 'Parties', href: '/members/parties', icon: Building2, perm: 'reports.financial' },
+      { name: 'Vehicles', href: '/members/vehicles', icon: Truck, perm: 'masters.read' },
+      { name: 'Machineries', href: '/members/machineries', icon: Cog, perm: 'masters.read' },
+      { name: 'Bank', href: '/members/bank', icon: Landmark, perm: 'reports.financial' },
       { name: 'Ledgers', href: '/erp/masters/ledgers', icon: ListTree, perm: 'masters.read', keys: 'Alt+L' },
     ],
   },
@@ -106,7 +106,7 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultHref: '/erp/masters/items',
     items: [
       { name: 'Products & Stock Items', href: '/erp/masters/items', icon: Boxes, perm: 'masters.read', keys: 'Alt+I' },
-      { name: 'Products (price & units)', href: '/particulars/products', icon: Package },
+      { name: 'Products (rate & units)', href: '/particulars/products', icon: Package, perm: 'masters.read' },
     ],
   },
   {
@@ -117,7 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultHref: '/erp/sales',
     items: [
       { name: 'Sales Invoice', href: '/erp/sales', icon: ReceiptText, perm: 'vouchers.write', keys: 'F8' },
-      { name: 'Sale Bill', href: '/sale/bill', icon: Receipt },
+      { name: 'Sale Bill', href: '/sale/bill', icon: Receipt, perm: 'vouchers.read' },
     ],
   },
   {
@@ -128,7 +128,7 @@ export const NAV_GROUPS: NavGroup[] = [
     defaultHref: '/erp/purchase',
     items: [
       { name: 'Purchase', href: '/erp/purchase', icon: ShoppingBag, perm: 'vouchers.write', keys: 'F9' },
-      { name: 'Purchase Bill', href: '/purchase/bill', icon: FileCheck2 },
+      { name: 'Purchase Bill', href: '/purchase/bill', icon: FileCheck2, perm: 'vouchers.read' },
     ],
   },
   {
@@ -165,10 +165,10 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: FileBarChart,
     defaultHref: '/erp/reports/trial-balance',
     items: [
-      { name: 'Cash', href: '/reports/cash', icon: Wallet },
-      { name: 'Inc-expenses', href: '/reports/inc-expenses', icon: TrendingUp },
-      { name: 'Accounts', href: '/reports/accounts', icon: BookOpen },
-      { name: 'Activities', href: '/reports/activities', icon: Activity },
+      { name: 'Cash', href: '/reports/cash', icon: Wallet, perm: 'reports.financial' },
+      { name: 'Inc-expenses', href: '/reports/inc-expenses', icon: TrendingUp, perm: 'reports.financial' },
+      { name: 'Accounts', href: '/reports/accounts', icon: BookOpen, perm: 'reports.financial' },
+      { name: 'Activities', href: '/reports/activities', icon: Activity, perm: 'vouchers.read' },
       { name: 'Trial Balance', href: '/erp/reports/trial-balance', icon: Scale, perm: 'reports.financial', keys: 'Alt+T' },
       { name: 'Balance Sheet', href: '/erp/reports/balance-sheet', icon: Landmark, perm: 'reports.financial', keys: 'Alt+B' },
       { name: 'Profit & Loss', href: '/erp/reports/profit-loss', icon: TrendingUp, perm: 'reports.financial', keys: 'Alt+O' },
@@ -178,21 +178,6 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** Old-design screens still being connected to the real database (they show a notice). */
-export const NOT_CONNECTED_YET: Record<string, { real?: { name: string; href: string } }> = {
-  '/members/employees': {},
-  '/members/parties': { real: { name: 'Ledgers', href: '/erp/masters/ledgers' } },
-  '/members/vehicles': {},
-  '/members/machineries': {},
-  '/members/bank': { real: { name: 'Ledgers', href: '/erp/masters/ledgers' } },
-  '/particulars/products': { real: { name: 'Products & Stock Items', href: '/erp/masters/items' } },
-  '/sale/bill': { real: { name: 'Sales Invoice (F8)', href: '/erp/sales' } },
-  '/purchase/bill': { real: { name: 'Purchase (F9)', href: '/erp/purchase' } },
-  '/reports/cash': { real: { name: 'Day Book', href: '/erp/daybook' } },
-  '/reports/inc-expenses': { real: { name: 'Division P&L', href: '/erp/reports/division-pl' } },
-  '/reports/accounts': { real: { name: 'Trial Balance', href: '/erp/reports/trial-balance' } },
-  '/reports/activities': { real: { name: 'Day Book', href: '/erp/daybook' } },
-};
 
 /** The nav href that best matches the path (longest prefix wins, so /erp/production/register ≠ /erp/production). */
 export function activeNavHref(pathname: string): string | null {

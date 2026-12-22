@@ -18,9 +18,11 @@ interface Line {
   itemId: string | null;
   qty: string;
   rate: string;
+  /** Qty and rate are per Load (the item's second unit); stock still goes in CFT. */
+  inAlt: boolean;
 }
 let seq = 1;
-const newLine = (): Line => ({ key: seq++, itemId: null, qty: '', rate: '' });
+const newLine = (): Line => ({ key: seq++, itemId: null, qty: '', rate: '', inAlt: false });
 
 export default function PurchasePage() {
   const router = useRouter();
@@ -41,6 +43,7 @@ export default function PurchasePage() {
 
   const partyOptions = useMemo(() => ledgerOptions(ledgers, (l) => ['SUPPLIER', 'CASH', 'BANK'].includes(l.nature)), [ledgers]);
   const itemOpts = useMemo(() => itemOptions(items), [items]);
+  const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const lineTotal = (l: Line) => Math.round(num(l.qty) * num(l.rate) * 100);
   const total = lines.reduce((s, l) => s + lineTotal(l), 0);
   const valid = lines.filter((l) => l.itemId && num(l.qty) > 0 && l.rate !== '');
@@ -57,7 +60,7 @@ export default function PurchasePage() {
         partyLedgerId: partyId,
         supplierInvoiceNo: invoiceNo || undefined,
         narration: narration || undefined,
-        lines: valid.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
+        lines: valid.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate, inAltUnit: l.inAlt && !!itemById.get(l.itemId!)?.altUnit })),
       });
       setSaved(v);
       setLines([newLine()]);
@@ -82,7 +85,7 @@ export default function PurchasePage() {
 
   return (
     <div className="mx-auto max-w-4xl" data-entry-scope>
-      <PageHeader title="Purchase" subtitle="Stock bought on credit or for cash. Raises stock at weighted average cost." keys="Enter next · Ctrl+Enter save · Esc back" actions={<Kbd>F9</Kbd>} />
+      <PageHeader title="Purchase" subtitle="Stock bought on credit or for cash. Raises stock at weighted average cost." keys="Enter next · Ctrl+A save · Esc back" actions={<Kbd>F9</Kbd>} />
       {saved && (
         <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
           Saved <Link className="font-semibold underline" href={`/erp/vouchers/${saved.id}`}>{saved.voucherNumber}</Link> for ₹ {inr(saved.totalAmount)}.
@@ -114,6 +117,30 @@ export default function PurchasePage() {
           setRows={setLines}
           newRow={newLine}
           itemOptions={itemOpts}
+          unitCol={{
+            label: 'Unit',
+            width: '9rem',
+            render: (l, update) => {
+              const it = l.itemId ? itemById.get(l.itemId) : undefined;
+              if (!it) return <span className="text-xs text-muted-foreground">—</span>;
+              if (!it.altUnit) return <span className="text-sm">{it.unit}</span>;
+              const stockQty = num(l.qty) * num(it.altFactor);
+              return (
+                <div>
+                  <SelectInput aria-label="Unit" value={l.inAlt ? 'alt' : 'main'} onChange={(e) => update({ inAlt: e.target.value === 'alt' })}>
+                    <option value="main">{it.unit}</option>
+                    <option value="alt">{it.altUnit}</option>
+                  </SelectInput>
+                  {l.inAlt && (
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      1 {it.altUnit} = {num(it.altFactor)} {it.unit}
+                      {num(l.qty) > 0 && <> · stock +{stockQty.toLocaleString('en-IN', { maximumFractionDigits: 3 })} {it.unit}</>}
+                    </div>
+                  )}
+                </div>
+              );
+            },
+          }}
           cols={[
             { key: 'qty', label: 'Qty', width: '7rem' },
             { key: 'rate', label: 'Rate', width: '7rem' },
@@ -132,7 +159,7 @@ export default function PurchasePage() {
               Back (Esc)
             </Btn>
             <Btn onClick={save} busy={busy} disabled={!canSave}>
-              Save purchase (Ctrl+Enter)
+              Save purchase (Ctrl+A)
             </Btn>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { ItemCategory, LedgerGroup, LedgerNature, UserRoleType } from '@prisma/c
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ERP_ROLES, ErpRole, ErpTokenPayload, ErpUser, ROLE_PERMISSIONS } from '../common/erp-auth';
-import { ChangePasswordDto, CreateItemDto, CreateLedgerDto, CreateUserDto, ItemOpeningDto, UpdateLedgerDto, UpdateUserDto } from '../dto';
+import { ChangePasswordDto, CreateItemDto, CreateLedgerDto, CreateUserDto, ItemOpeningDto, UpdateItemDto, UpdateLedgerDto, UpdateUserDto } from '../dto';
 import { EngineError, d, money, qty } from '../engine/decimal';
 import { PostingService, parseDate } from '../core/posting.service';
 
@@ -220,6 +220,34 @@ export class MastersService {
         category: dto.category as ItemCategory,
         unit: dto.unit.trim(),
         stockLedgerId: ledger.id,
+      },
+    });
+  }
+
+  async updateItem(companyId: string, id: string, dto: UpdateItemDto) {
+    const item = await this.prisma.item.findFirst({ where: { id, companyId } });
+    if (!item) throw new NotFoundException('Item not found.');
+    const optNum = (v: string | null | undefined, label: string) => {
+      if (v === undefined) return undefined;
+      if (v === null || v === '') return null;
+      const n = d(v);
+      if (n.lte(0)) throw new EngineError(`${label} must be greater than 0.`);
+      return n;
+    };
+    const saleRate = optNum(dto.saleRate, 'Sale rate');
+    const altFactor = optNum(dto.altFactor, 'Units per load');
+    const altUnit = dto.altUnit === undefined ? undefined : dto.altUnit.trim() || null;
+    const finalAltUnit = altUnit === undefined ? item.altUnit : altUnit;
+    const finalFactor = altFactor === undefined ? item.altFactor : altFactor;
+    if (finalAltUnit && !finalFactor) throw new EngineError(`Enter how many ${item.unit} make one ${finalAltUnit}.`);
+    return this.prisma.item.update({
+      where: { id },
+      data: {
+        ...(dto.name ? { name: dto.name.trim() } : {}),
+        ...(saleRate !== undefined ? { saleRate } : {}),
+        ...(altUnit !== undefined ? { altUnit, ...(altUnit === null ? { altFactor: null } : {}) } : {}),
+        ...(altFactor !== undefined && finalAltUnit ? { altFactor } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     });
   }
