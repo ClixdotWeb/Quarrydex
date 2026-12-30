@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { BatchType, LedgerGroup, Prisma } from '@prisma/client';
+import { BatchType, DivisionCode, LedgerGroup, LedgerNature, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { businessToday, dateString, parseDate } from '../core/posting.service';
 import { monthlyAverageCost } from '../engine/costing';
-import { Dec, ZERO, d, money, qty, rate, sum } from '../engine/decimal';
+import { Dec, ZERO, checkListSize, d, money, qty, rate, sum } from '../engine/decimal';
 
 const FAR_PAST = '1900-01-01';
 const today = businessToday;
@@ -13,6 +13,7 @@ interface TbRow {
   name: string;
   group: LedgerGroup;
   nature: string;
+  groupName: string | null;
   opening: Dec; // signed, Dr +
   debit: Dec;
   credit: Dec;
@@ -52,15 +53,17 @@ export class ReportsService {
       const todayS = pick(t);
       const yest = pick(yesterday);
 
+      // Opening and movements over the SAME ledgers (active or not), so the card equals the TB (QD-015);
+      // only the count shows active ledgers.
       const cb = await this.prisma.$queryRaw<any[]>`
-        SELECT l.nature, COUNT(DISTINCT l.id)::int AS n,
+        SELECT l.nature, COUNT(DISTINCT l.id) FILTER (WHERE l."isActive")::int AS n,
           COALESCE(SUM(l."openingBalance"), 0) + COALESCE((
             SELECT SUM(e."debitAmount" - e."creditAmount") FROM voucher_entries e
             JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED'
             JOIN ledgers l2 ON l2.id = e."ledgerId"
             WHERE e."companyId" = ${companyId} AND l2.nature = l.nature AND e.date <= ${t}::date), 0) AS balance
         FROM ledgers l
-        WHERE l."companyId" = ${companyId} AND l.nature IN ('CASH', 'BANK') AND l."isActive" = true
+        WHERE l."companyId" = ${companyId} AND l.nature IN ('CASH', 'BANK')
         GROUP BY l.nature`;
       const bal = (n: string) => cb.find((r) => r.nature === n);
 
@@ -81,7 +84,7 @@ export class ReportsService {
         take: 6,
       });
 
-      const receivables = (await this.ledgerBalances(companyId, FAR_PAST, t))
+      const receivables = (await this.ledgerBalances(companyId, FAR_PAST, t, undefined, ['CUSTOMER']))
         .filter((r) => r.nature === 'CUSTOMER' && r.closing.gt(0))
         .sort((a, b) => b.closing.comparedTo(a.closing))
         .slice(0, 5)
@@ -118,7 +121,7 @@ export class ReportsService {
         })),
       };
       // Break-downs behind the cards.
-      const todayRows = await this.ledgerBalances(companyId, t, t); // opening = up to yesterday, debit/credit = today
+      const todayRows = await this.ledgerBalances(companyId, t, t, undefined, ['CASH', 'BANK']); // opening = up to yesterday, debit/credit = today
       const cashBank = (nature: string) =>
         todayRows
           .filter((r) => r.nature === nature)
@@ -217,36 +220,40 @@ export class ReportsService {
 
   private async divisionId(companyId: string, division?: string) {
     if (!division) return undefined;
+    // Only pass a real division code to the enum column; anything else is looked up as an id (QD-009).
+    const isCode = (Object.values(DivisionCode) as string[]).includes(division);
     const div = await this.prisma.division.findFirst({
-      where: { companyId, OR: [{ id: division }, { code: division as any }] },
+      where: { companyId, OR: [{ id: division }, ...(isCode ? [{ code: division as DivisionCode }] : [])] },
     });
     if (!div) throw new NotFoundException(`Division ${division} not found.`);
     return div.id;
   }
 
   /** Per-ledger opening / period Dr / period Cr / closing. Cancelled vouchers are excluded. */
-  private async ledgerBalances(companyId: string, from: string, to: string, divisionId?: string): Promise<TbRow[]> {
+  private async ledgerBalances(companyId: string, from: string, to: string, divisionId?: string, natures?: LedgerNature[]): Promise<TbRow[]> {
     const fromD = dateString(from, 'from');
     const toD = dateString(to, 'to');
     const divFilter = divisionId ? Prisma.sql`AND e."divisionId" = ${divisionId}` : Prisma.empty;
+    const natureFilter = natures?.length ? Prisma.sql`AND l.nature::text IN (${Prisma.join(natures)})` : Prisma.empty;
     const rows = await this.prisma.$queryRaw<any[]>`
-      SELECT l.id, l.name, l."group", l.nature, l."openingBalance",
+      SELECT l.id, l.name, l."group", l.nature, l."openingBalance", g.name AS "groupName",
         COALESCE(SUM(CASE WHEN e.date < ${fromD}::date THEN e."debitAmount" - e."creditAmount" END), 0) AS pre,
         COALESCE(SUM(CASE WHEN e.date >= ${fromD}::date THEN e."debitAmount" END), 0) AS dr,
         COALESCE(SUM(CASE WHEN e.date >= ${fromD}::date THEN e."creditAmount" END), 0) AS cr
       FROM ledgers l
+      LEFT JOIN ledger_groups g ON g.id = l."groupId"
       LEFT JOIN voucher_entries e
         ON e."ledgerId" = l.id AND e."companyId" = l."companyId" AND e.date <= ${toD}::date ${divFilter}
         AND EXISTS (SELECT 1 FROM vouchers v WHERE v.id = e."voucherId" AND v.status = 'POSTED')
-      WHERE l."companyId" = ${companyId}
-      GROUP BY l.id
+      WHERE l."companyId" = ${companyId} ${natureFilter}
+      GROUP BY l.id, g.name
       ORDER BY l."group", l.name`;
     return rows.map((r) => {
       // Ledger opening balances are company-wide, so they are left out of a division-filtered view.
       const opening = (divisionId ? ZERO : d(r.openingBalance)).plus(d(r.pre));
       const debit = d(r.dr);
       const credit = d(r.cr);
-      return { id: r.id, name: r.name, group: r.group, nature: r.nature, opening, debit, credit, closing: opening.plus(debit).minus(credit) };
+      return { id: r.id, name: r.name, group: r.group, nature: r.nature, groupName: r.groupName ?? null, opening, debit, credit, closing: opening.plus(debit).minus(credit) };
     });
   }
 
@@ -261,6 +268,7 @@ export class ReportsService {
       ledgerId: r.id,
       ledger: r.name,
       group: r.group,
+      groupName: r.groupName,
       openingDr: r.opening.gt(0) ? r.opening : ZERO,
       openingCr: r.opening.lt(0) ? r.opening.negated() : ZERO,
       periodDr: r.debit,
@@ -276,6 +284,14 @@ export class ReportsService {
       closingDr: sum(out.map((r) => r.closingDr)),
       closingCr: sum(out.map((r) => r.closingCr)),
     };
+    // Tally-style group rollup (Sundry Debtors, Duties & Taxes...), net closing per group.
+    const groupNames = [...new Set(out.map((r) => `${r.group}|${r.groupName ?? 'Ungrouped'}`))];
+    const groups = groupNames.map((k) => {
+      const [primary, name] = k.split('|');
+      const mine = out.filter((r) => r.group === primary && (r.groupName ?? 'Ungrouped') === name);
+      const net = sum(mine.map((r) => r.closingDr.minus(r.closingCr)));
+      return { primary, name, ledgers: mine.length, closingDr: net.gt(0) ? net : ZERO, closingCr: net.lt(0) ? net.negated() : ZERO };
+    });
     // Every posted voucher balances, so any closing difference can only come from unmatched opening balances.
     const difference = totals.closingDr.minus(totals.closingCr);
     return {
@@ -284,6 +300,7 @@ export class ReportsService {
       division: q.division ?? null,
       note: divisionId ? 'Division view: ledger opening balances are company-wide and are not included.' : undefined,
       rows: out,
+      groups,
       totals,
       differenceInOpeningBalances: difference,
       balanced: difference.eq(0) && totals.periodDr.eq(totals.periodCr),
@@ -369,7 +386,7 @@ export class ReportsService {
         COALESCE(SUM(CASE WHEN v."voucherType" = 'PRODUCTION' THEN e."creditAmount" ELSE 0 END), 0) AS absorbed
       FROM ledgers l
       JOIN voucher_entries e ON e."ledgerId" = l.id AND e.date >= ${from}::date AND e.date <= ${to}::date ${divFilter}
-      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED'
+      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED' AND v."voucherType" <> 'YEAR_CLOSE'
       WHERE l."companyId" = ${companyId} AND l."group" IN ('INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE')
       GROUP BY l.id
       ORDER BY l."group", l.name`;
@@ -380,8 +397,17 @@ export class ReportsService {
    * Sales & other income − Cost of goods sold − Direct expenses (net of what was absorbed into stock)
    * = Gross profit; − each indirect expense = Net profit.
    */
+  /** Default start of "this period" for P&L: the day after the last closed financial year (else the beginning). */
+  private async openPeriodStart(companyId: string) {
+    const last = await this.prisma.financialYear.findFirst({ where: { companyId, status: 'CLOSED' }, orderBy: { endDate: 'desc' } });
+    if (!last) return FAR_PAST;
+    const dt = new Date(last.endDate);
+    dt.setUTCDate(dt.getUTCDate() + 1);
+    return dt.toISOString().slice(0, 10);
+  }
+
   async profitLoss(companyId: string, q: { from?: string; to?: string; division?: string }) {
-    const from = dateString(q.from ?? FAR_PAST, 'from');
+    const from = dateString(q.from ?? (await this.openPeriodStart(companyId)), 'from');
     const to = dateString(q.to ?? today(), 'to');
     const divisionId = await this.divisionId(companyId, q.division);
     const rows = await this.plLedgers(companyId, from, to, divisionId);
@@ -403,7 +429,7 @@ export class ReportsService {
     const totalIndirect = sum(indirect.map((l) => l.amount));
     const grossProfit = totalIncome.minus(cogs).minus(totalDirect);
     return {
-      from: q.from ?? null,
+      from: q.from ?? (from === FAR_PAST ? null : from),
       to,
       division: q.division ?? null,
       income,
@@ -429,7 +455,7 @@ export class ReportsService {
       SELECT l.id, l.name, l."group", to_char(e.date, 'YYYY-MM') AS month, dv.code AS division,
         SUM(e."debitAmount" - e."creditAmount") AS amount, COUNT(*)::int AS entries
       FROM voucher_entries e
-      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED' AND v."voucherType" <> 'PRODUCTION'
+      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED' AND v."voucherType" NOT IN ('PRODUCTION', 'YEAR_CLOSE')
       JOIN ledgers l ON l.id = e."ledgerId"
       JOIN divisions dv ON dv.id = e."divisionId"
       WHERE e."companyId" = ${companyId} AND e.date >= ${from}::date AND e.date <= ${to}::date
@@ -466,14 +492,14 @@ export class ReportsService {
    * batches (that cost reaches P&L later as Cost of Goods Sold when the stock is sold).
    */
   async divisionPL(companyId: string, q: { from?: string; to?: string }) {
-    const fromD = dateString(q.from ?? FAR_PAST, 'from');
+    const fromD = dateString(q.from ?? (await this.openPeriodStart(companyId)), 'from');
     const toD = dateString(q.to ?? today(), 'to');
     const rows = await this.prisma.$queryRaw<any[]>`
       SELECT dv.id AS "divisionId", dv.code, l.id AS "ledgerId", l.name, l."group",
         SUM(e."debitAmount") AS dr, SUM(e."creditAmount") AS cr,
         SUM(CASE WHEN v."voucherType" = 'PRODUCTION' THEN e."creditAmount" ELSE 0 END) AS absorbed
       FROM voucher_entries e
-      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED'
+      JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED' AND v."voucherType" <> 'YEAR_CLOSE'
       JOIN ledgers l ON l.id = e."ledgerId"
       JOIN divisions dv ON dv.id = e."divisionId"
       WHERE e."companyId" = ${companyId} AND e.date >= ${fromD}::date AND e.date <= ${toD}::date
@@ -583,12 +609,14 @@ export class ReportsService {
       SELECT i.id, i.code, i.name, i.unit, i.category,
         COALESCE(SUM(CASE WHEN m.date < ${fromD}::date THEN m."qtyIn" - m."qtyOut" END), 0) AS "openQty",
         COALESCE(SUM(CASE WHEN m.date < ${fromD}::date THEN CASE WHEN m."qtyIn" > 0 THEN m.value ELSE -m.value END END), 0) AS "openVal",
-        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type IN ('OPENING','PURCHASE','PRODUCTION_IN') THEN m."qtyIn" END), 0) AS "inQty",
-        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type IN ('OPENING','PURCHASE','PRODUCTION_IN') THEN m.value END), 0) AS "inVal",
+        -- inward: purchase, production, opening, sales returns, count excess (every movement that adds stock)
+        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m."qtyIn" > 0 THEN m."qtyIn" END), 0) AS "inQty",
+        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m."qtyIn" > 0 THEN m.value END), 0) AS "inVal",
         COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type = 'PRODUCTION_OUT' THEN m."qtyOut" END), 0) AS "useQty",
         COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type = 'PRODUCTION_OUT' THEN m.value END), 0) AS "useVal",
-        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type = 'SALE' THEN m."qtyOut" END), 0) AS "outQty",
-        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m.type = 'SALE' THEN m.value END), 0) AS "outVal"
+        -- outward: sales, purchase returns, count shortage (every other movement that takes stock out)
+        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m."qtyOut" > 0 AND m.type <> 'PRODUCTION_OUT' THEN m."qtyOut" END), 0) AS "outQty",
+        COALESCE(SUM(CASE WHEN m.date >= ${fromD}::date AND m."qtyOut" > 0 AND m.type <> 'PRODUCTION_OUT' THEN m.value END), 0) AS "outVal"
       FROM items i
       LEFT JOIN item_movements m ON m."itemId" = i.id AND m.date <= ${toD}::date
         AND (m."voucherId" IS NULL OR EXISTS (SELECT 1 FROM vouchers v WHERE v.id = m."voucherId" AND v.status = 'POSTED'))
@@ -696,15 +724,16 @@ export class ReportsService {
   /** Sale bills (sales invoices) with customer, items and status. */
   async salesRegister(companyId: string, q: { from?: string; to?: string }) {
     const to = q.to ?? today();
+    const where = { companyId, date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } };
+    checkListSize(await this.prisma.salesInvoice.count({ where }), 'sales bills');
     const invoices = await this.prisma.salesInvoice.findMany({
-      where: { companyId, date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } },
+      where,
       include: {
         customerLedger: { select: { id: true, name: true, nature: true } },
         voucher: { select: { id: true, status: true, voucherNumber: true } },
         items: { include: { item: { select: { name: true, unit: true } } } },
       },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 500,
     });
     return invoices.map((i) => ({
       id: i.id,
@@ -724,14 +753,15 @@ export class ReportsService {
   /** Purchase bills: supplier (the credited ledger), items bought and amount. */
   async purchaseRegister(companyId: string, q: { from?: string; to?: string }) {
     const to = q.to ?? today();
+    const where = { companyId, voucherType: 'PURCHASE' as const, date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } };
+    checkListSize(await this.prisma.voucher.count({ where }), 'purchases');
     const vouchers = await this.prisma.voucher.findMany({
-      where: { companyId, voucherType: 'PURCHASE', date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), lte: parseDate(to, 'to') } },
+      where,
       include: {
         entries: { where: { creditAmount: { gt: 0 } }, include: { ledger: { select: { id: true, name: true, nature: true } } } },
         movements: { where: { qtyIn: { gt: 0 } }, include: { item: { select: { name: true, unit: true } } } },
       },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 500,
     });
     return vouchers.map((v) => {
       const party = v.entries[0]?.ledger;

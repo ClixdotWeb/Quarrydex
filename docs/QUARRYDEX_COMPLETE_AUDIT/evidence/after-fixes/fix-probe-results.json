@@ -1,0 +1,2726 @@
+[
+ {
+  "scenario": "SETUP",
+  "id": "SET1",
+  "desc": "capital journal Dr Cash / Cr Capital 5,00,000",
+  "expected": "posted",
+  "actual": "posted",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A1",
+  "desc": "supplier created bill-wise by default",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A2",
+  "desc": "purchase total 10 Load × 4500",
+  "expected": "45000",
+  "actual": "45000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A3",
+  "desc": "stock qty = 10 Load × 100 CFT",
+  "expected": "1000",
+  "actual": "1000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A4",
+  "desc": "stock value",
+  "expected": "45000",
+  "actual": "45000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A5",
+  "desc": "avg cost",
+  "expected": "45",
+  "actual": "45",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A6",
+  "desc": "supplier ledger balance (API, Cr = negative)",
+  "expected": "-45000",
+  "actual": "-45000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A7",
+  "desc": "supplier ledger balance (DB independent)",
+  "expected": "-45000",
+  "actual": "-45000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A8",
+  "desc": "one open CR bill 45000 due +30 days",
+  "expected": "1 bill CR 45000 due 2027-01-29",
+  "actual": "CR 45000 due 2027-01-29",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A9",
+  "desc": "after 2nd purchase (500 CFT @50) qty",
+  "expected": "1500",
+  "actual": "1500",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A10",
+  "desc": "value 70000",
+  "expected": "70000",
+  "actual": "70000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A11",
+  "desc": "weighted avg = 70000/1500 (4dp)",
+  "expected": "46.6667",
+  "actual": "46.6667",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A12",
+  "desc": "trial balance balanced (API)",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A13",
+  "desc": "RM stock ledger balance = item value",
+  "expected": "70000",
+  "actual": "70000",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "A",
+  "id": "A-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B1",
+  "desc": "preview input cost = 70000×800/1500",
+  "expected": "37333.33",
+  "actual": "37333.33",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B2",
+  "desc": "preview wastage 25% of 800",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B3",
+  "desc": "preview total cost",
+  "expected": "43333.33",
+  "actual": "43333.33",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B4",
+  "desc": "batch output qty 600",
+  "expected": "600",
+  "actual": "600",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B5",
+  "desc": "M-Sand qty 420 (70%)",
+  "expected": "420",
+  "actual": "420",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B6",
+  "desc": "Clay Sand qty 180 (30%)",
+  "expected": "180",
+  "actual": "180",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B7",
+  "desc": "M-Sand value (by qty share)",
+  "expected": "30333.33",
+  "actual": "30333.33",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B8",
+  "desc": "Clay Sand value = remainder",
+  "expected": "13000",
+  "actual": "13000",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B9",
+  "desc": "Σ output value = input cost + direct cost",
+  "expected": "43333.33",
+  "actual": "43333.33",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B10",
+  "desc": "preview equals posted result",
+  "expected": "43333.33",
+  "actual": "43333.33",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B11",
+  "desc": "quarry dust left 700",
+  "expected": "700",
+  "actual": "700",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B12",
+  "desc": "quarry dust value left",
+  "expected": "32666.67",
+  "actual": "32666.67",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B13",
+  "desc": "washing labour ledger credited 6000 (ABSORB)",
+  "expected": "-6000",
+  "actual": "-6000",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B14",
+  "desc": "P&L shows labour incurred 0, absorbed 6000, net −6000 until the bill is booked",
+  "expected": "absorbed 6000",
+  "actual": "incurred 0 absorbed 6000 amount -6000",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B15",
+  "desc": "after paying labour 6000 the labour ledger nets to 0",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B16",
+  "desc": "wastage 100% refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Not enough stock of Quarry Dust: need 800, have 700."
+ },
+ {
+  "scenario": "B",
+  "id": "B17",
+  "desc": "split 60/30 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Not enough stock of Quarry Dust: need 800, have 700."
+ },
+ {
+  "scenario": "B",
+  "id": "B18",
+  "desc": "input qty 0 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Quantity must be greater than 0."
+ },
+ {
+  "scenario": "B",
+  "id": "B19",
+  "desc": "input more than stock refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Not enough stock of Quarry Dust: need 100000, have 700."
+ },
+ {
+  "scenario": "B",
+  "id": "B20",
+  "desc": "output item twice refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "An output item is listed twice."
+ },
+ {
+  "scenario": "B",
+  "id": "B21",
+  "desc": "output = input refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Output item cannot be the same as the input item."
+ },
+ {
+  "scenario": "B",
+  "id": "B22",
+  "desc": "negative direct cost refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Not enough stock of Quarry Dust: need 800, have 700."
+ },
+ {
+  "scenario": "B",
+  "id": "B23",
+  "desc": "non-direct ledger as direct cost refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Cash is not a direct production expense ledger."
+ },
+ {
+  "scenario": "B",
+  "id": "B24",
+  "desc": "fractional 0.001 CFT batch: outputs add up to output qty",
+  "expected": "Σ outputs = total",
+  "actual": "0.001+0 = 0.001",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "B",
+  "id": "B-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C1",
+  "desc": "invoice total = 100 × (90+20)",
+  "expected": "11000",
+  "actual": "11000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C2",
+  "desc": "customer copy shows one rate 110 (no split)",
+  "expected": "110 / no baseRate",
+  "actual": "110 / none",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C3",
+  "desc": "Cr Sales = 9000 (base)",
+  "expected": "9000",
+  "actual": "9000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C4",
+  "desc": "Cr Transport Income = 2000",
+  "expected": "2000",
+  "actual": "2000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C5",
+  "desc": "Dr COGS = 100 × weighted avg",
+  "expected": "7222.22",
+  "actual": "7222.22",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C6",
+  "desc": "Cr FG stock = COGS",
+  "expected": "7222.22",
+  "actual": "7222.22",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C7",
+  "desc": "transport income tagged to vehicle cost centre (registration normalised)",
+  "expected": "8b4a32e4-485e-488d-896a-3f5a0012acaf",
+  "actual": "8b4a32e4-485e-488d-896a-3f5a0012acaf",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C8",
+  "desc": "transport income in VEHICLE division",
+  "expected": "VEHICLE",
+  "actual": "VEHICLE",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C9",
+  "desc": "M-Sand stock reduced by 100",
+  "expected": "320",
+  "actual": "320",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C10",
+  "desc": "M-Sand value reduced by COGS",
+  "expected": "23111.11",
+  "actual": "23111.11",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C11",
+  "desc": "customer balance 11000 (DB)",
+  "expected": "11000",
+  "actual": "11000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C12",
+  "desc": "one DR bill 11000 due +15",
+  "expected": "DR 11000 2027-01-14",
+  "actual": "DR 11000 2027-01-14",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C13",
+  "desc": "cost-centre P&L vehicle income 2000",
+  "expected": "2000",
+  "actual": "2000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C14",
+  "desc": "vehicle trips counted = 1",
+  "expected": "1",
+  "actual": "1",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C15",
+  "desc": "internal view cost value = COGS",
+  "expected": "7222.22",
+  "actual": "7222.22",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C16",
+  "desc": "dashboard today sales ≥ 11000 and includes this bill",
+  "expected": "≥11000",
+  "actual": "11000",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C17",
+  "desc": "invoice with one line short of stock is refused and nothing is saved (atomic)",
+  "expected": "400, MSAND unchanged",
+  "actual": "400, MSAND 320",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C18",
+  "desc": "selling a raw material is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "C",
+  "id": "C-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E1",
+  "desc": "after receipt 4000 the bill has 7000 outstanding",
+  "expected": "7000",
+  "actual": "7000",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E2",
+  "desc": "over-allocation 8000 on a 7000 bill refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Bill INV-000001 has only 7000.00 outstanding; cannot settle 8000.00."
+ },
+ {
+  "scenario": "E",
+  "id": "E3",
+  "desc": "allocating more than the receipt amount refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E4",
+  "desc": "outstanding report: balance 7000, bills 7000, on account 0",
+  "expected": "7000/7000/0",
+  "actual": "7000/7000/0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E5",
+  "desc": "after the remaining 7000 the bill is closed",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E6",
+  "desc": "customer ledger balance 0",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E7",
+  "desc": "unallocated advance shows On Account −1500",
+  "expected": "-1500",
+  "actual": "-1500",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E8",
+  "desc": "cancelling the 7000 receipt re-opens 7000 on the bill",
+  "expected": "7000",
+  "actual": "7000",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E9",
+  "desc": "5 concurrent receipts for the same last 7000: exactly one succeeds",
+  "expected": "1",
+  "actual": "1 ok; statuses 400,400,400,201,400",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E10",
+  "desc": "bill allocations never exceed bill amount (DB)",
+  "expected": "11000",
+  "actual": "11000",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "E",
+  "id": "E-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D1",
+  "desc": "cancel purchase restores qty, value and avg cost",
+  "expected": "700/32666.67/46.6667",
+  "actual": "700/32666.67/46.6667",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D2",
+  "desc": "supplier balance restored",
+  "expected": "-70000",
+  "actual": "-70000",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D3",
+  "desc": "cancelled purchase bill no longer open",
+  "expected": "no SA-D1",
+  "actual": "SA-001,SA-002",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D4",
+  "desc": "cancelling twice refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D5",
+  "desc": "cancel without reason refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D6",
+  "desc": "cancelling an older purchase with later stock movements is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Quarry Dust has a later stock entry (PRD-000001). Cancel the later entries first, newest first."
+ },
+ {
+  "scenario": "D",
+  "id": "D7",
+  "desc": "cancel sale restores M-Sand qty and value",
+  "expected": "320/23111.11",
+  "actual": "320/23111.11",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D8",
+  "desc": "cancelled sale absent from Sales ledger statement",
+  "expected": "not listed",
+  "actual": "not listed",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D9",
+  "desc": "cancelling a production batch whose output was sold later is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "M-Sand has a later stock entry (SAL-000001). Cancel the later entries first, newest first."
+ },
+ {
+  "scenario": "D",
+  "id": "D10",
+  "desc": "cancel production restores input stock exactly",
+  "expected": "700/32666.67",
+  "actual": "700/32666.67",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D11",
+  "desc": "cancelled batch excluded from yield report",
+  "expected": "excluded",
+  "actual": "excluded",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "D",
+  "id": "D-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N1",
+  "desc": "credit note returns 10 at the original invoice cost (stock back to pre-sale value)",
+  "expected": "320/23111.11",
+  "actual": "320/23111.11",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N2",
+  "desc": "BUG-CHECK: a second return of the same 10 units on the same invoice must be refused",
+  "expected": "400",
+  "actual": "400; M-Sand now 320 (sold 10, returned 10)",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N3",
+  "desc": "customer balance after sale 1000 and returns",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N4",
+  "desc": "debit note: stock out at avg, gap to Purchase Rate Difference",
+  "expected": "stock 2333.33, diff 166.67",
+  "actual": "diff line Dr 0 Cr 166.67",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N5",
+  "desc": "debit note to a customer refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N6",
+  "desc": "credit note settling more than the bill outstanding refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N7",
+  "desc": "stock count shortage 5 at avg cost",
+  "expected": "12638.89",
+  "actual": "12638.89",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N8",
+  "desc": "stock count with no difference refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N9",
+  "desc": "FIX QD-016: backdated count (20 days ago) is refused (a count is compared with today's stock)",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G1",
+  "desc": "GST rate while GST is off is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G2",
+  "desc": "GST on without state code refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G3",
+  "desc": "intra-state: tax = 5% of 11000 (incl. transport) = 550",
+  "expected": "550",
+  "actual": "550",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G4",
+  "desc": "intra-state split CGST 275 + SGST 275",
+  "expected": "CGST 275, SGST 275",
+  "actual": "CGST 275, SGST 275",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G5",
+  "desc": "inter-state IGST = 5% of 101.01 rounded",
+  "expected": "5.05",
+  "actual": "5.05",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G6",
+  "desc": "NOTE: same taxable intra-state would give CGST+SGST rounded per half",
+  "expected": "5.06 vs IGST 5.05",
+  "actual": "information",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G7",
+  "desc": "credit note reverses GST 5% of 1100 = 55",
+  "expected": "55",
+  "actual": "55",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G8",
+  "desc": "GST report output total = 550 + IGST − 55",
+  "expected": "500.05",
+  "actual": "500.05",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G9",
+  "desc": "GST report B2B lists the GSTIN customer",
+  "expected": "listed",
+  "actual": "listed",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G10",
+  "desc": "books health: GST ledgers = document tax",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G11",
+  "desc": "unknown keys inside gst settings are rejected",
+  "expected": "rejected / not stored",
+  "actual": "200; stored {\"gstin\":\"32ABCDE1234F1Z5\",\"enabled\":false,\"stateCode\":\"32\"}",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "GST",
+  "id": "G-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BANK",
+  "id": "K1",
+  "desc": "bank date before voucher date refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BANK",
+  "id": "K2",
+  "desc": "clearing the cheque reduces payments-not-cleared by 1200",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BANK",
+  "id": "K3",
+  "desc": "bank balance = books − deposits not cleared + payments not cleared",
+  "expected": "-1200",
+  "actual": "-1200",
+  "pass": true
+ },
+ {
+  "scenario": "BANK",
+  "id": "K4",
+  "desc": "books balance = ledger balance (DB)",
+  "expected": "2800",
+  "actual": "2800",
+  "pass": true
+ },
+ {
+  "scenario": "BANK",
+  "id": "K5",
+  "desc": "bank date on a non-bank line refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P1",
+  "desc": "blasting estimate = 55 × 90.9% (default yield)",
+  "expected": "49.995",
+  "actual": "49.995",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P2",
+  "desc": "blasting total cost = consumables + drilling + labour",
+  "expected": "15755",
+  "actual": "15755",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P3",
+  "desc": "unit cost = total / output (4dp)",
+  "expected": "315.1315",
+  "actual": "315.1315",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P4",
+  "desc": "per-hole hints = defaults × holes (gel 110, det 55, wire 302.5)",
+  "expected": "110,55,302.5",
+  "actual": "110,55,302.5",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P5",
+  "desc": "raw stone stock = estimate",
+  "expected": "49.995",
+  "actual": "49.995",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P6",
+  "desc": "raw stone value = total cost",
+  "expected": "15755",
+  "actual": "15755",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P7",
+  "desc": "actual loads override the estimate",
+  "expected": "52 used",
+  "actual": "52 used=true",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P8",
+  "desc": "holes 0 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P9",
+  "desc": "holes 1.5 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P10",
+  "desc": "yield 0 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P11",
+  "desc": "actual output 0 refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P12",
+  "desc": "consumable that is not CONSUMABLE refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P13",
+  "desc": "plant input cost = raw stone value × 40/estimate",
+  "expected": "12605.26",
+  "actual": "12605.26",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P14",
+  "desc": "plant output = 40 − 5% = 38",
+  "expected": "38",
+  "actual": "38",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P15",
+  "desc": "awkward split 40/33.333/26.667: Σ qty = 38 and Σ value = total cost exactly",
+  "expected": "38 / 14605.26",
+  "actual": "38 / 14605.26",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P16",
+  "desc": "ACCRUE: labour 3000 credited to Production Expenses Payable",
+  "expected": "-3000",
+  "actual": "-3000",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P17",
+  "desc": "FIX QD-007: under ACCRUE, paying labour to an absorbed expense ledger asks for confirmation (409)",
+  "expected": "409",
+  "actual": "409 [\"Production cost mode is ACCRUE: Blasting Labour is already put into stock by p",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P18",
+  "desc": "production cost check: payable cleared by the contractor payment",
+  "expected": "0",
+  "actual": "-0",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "BITA-PROD",
+  "id": "P-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK1",
+  "desc": "TB totals: closing Dr = closing Cr",
+  "expected": "591167.73",
+  "actual": "591167.73",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK2",
+  "desc": "every TB ledger closing = independent DB balance",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK3",
+  "desc": "balance sheet balanced",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK4",
+  "desc": "BS current profit = P&L net profit (all time, no closed year)",
+  "expected": "6239.19",
+  "actual": "6239.19",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK5",
+  "desc": "Division P&L total net = P&L net",
+  "expected": "6239.19",
+  "actual": "6239.19",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK6",
+  "desc": "stock summary closing = item master",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK7",
+  "desc": "cash flow reconciles (opening + in − out = closing)",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK8",
+  "desc": "cash flow closing = Σ cash+bank balances (DB)",
+  "expected": "505300",
+  "actual": "505300",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK9",
+  "desc": "Day Book count = DB vouchers today (incl. cancelled)",
+  "expected": "22",
+  "actual": "22",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK10",
+  "desc": "sales register posted total = DB",
+  "expected": "24156.06",
+  "actual": "24156.06",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK11",
+  "desc": "books health all green",
+  "expected": "true",
+  "actual": "all ok",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RK12",
+  "desc": "dashboard cash balance = Σ cash ledgers (DB)",
+  "expected": "502500",
+  "actual": "502500",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB1",
+  "desc": "TB totals: closing Dr = closing Cr",
+  "expected": "338400",
+  "actual": "338400",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB2",
+  "desc": "every TB ledger closing = independent DB balance",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB3",
+  "desc": "balance sheet balanced",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB4",
+  "desc": "BS current profit = P&L net profit (all time, no closed year)",
+  "expected": "10000",
+  "actual": "10000",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB5",
+  "desc": "Division P&L total net = P&L net",
+  "expected": "10000",
+  "actual": "10000",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB6",
+  "desc": "stock summary closing = item master",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB7",
+  "desc": "cash flow reconciles (opening + in − out = closing)",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB8",
+  "desc": "cash flow closing = Σ cash+bank balances (DB)",
+  "expected": "297000",
+  "actual": "297000",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB9",
+  "desc": "Day Book count = DB vouchers today (incl. cancelled)",
+  "expected": "6",
+  "actual": "6",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB10",
+  "desc": "sales register posted total = DB",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB11",
+  "desc": "books health all green",
+  "expected": "true",
+  "actual": "all ok",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "RB12",
+  "desc": "dashboard cash balance = Σ cash ledgers (DB)",
+  "expected": "297000",
+  "actual": "297000",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B5a",
+  "desc": "FIX QD-002: income ledger with an opening balance is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B5",
+  "desc": "BS profit = P&L profit",
+  "expected": "10000",
+  "actual": "10000",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B11",
+  "desc": "BUG-CHECK (B11): dashboard cash after deactivating an emptied petty-cash ledger with opening balance",
+  "expected": "297500",
+  "actual": "297500",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B4",
+  "desc": "BUG-CHECK (B4): backdated payment when that cash ledger was empty on that date must warn (409)",
+  "expected": "409",
+  "actual": "409",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-W1",
+  "desc": "negative cash today warns with 409 + warnings list",
+  "expected": "409",
+  "actual": "409 [\"Audit Site Cash will go negative (-994999.00).\"]",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-W2",
+  "desc": "confirmWarnings saves",
+  "expected": "201",
+  "actual": "201",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B2a",
+  "desc": "debit with no bill is On Account (legitimate), bills check stays green",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B2",
+  "desc": "FIX QD-006: a bill that disagrees with its voucher turns the bills check red",
+  "expected": "false",
+  "actual": "ok=false: Audit Customer C bill INV-000001 is 11001.00 but its voucher posts 11000.00",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B6",
+  "desc": "FIX QD-019: opening bill dated at the start of the books (≤ first voucher)",
+  "expected": "≤ 2026-12-30",
+  "actual": "2026-12-30",
+  "pass": true
+ },
+ {
+  "scenario": "REPORTS",
+  "id": "R-B10",
+  "desc": "RISK-CHECK (B10): renaming vehicle registration renames its cost centre",
+  "expected": "Vehicle KL-07-ZZ-9999",
+  "actual": "Vehicle KL-07-ZZ-9999",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F1",
+  "desc": "GET Bita voucher with Kohinoor token",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Voucher not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F2",
+  "desc": "GET Bita ledger statement",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Ledger not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F3",
+  "desc": "post a voucher using Bita ledgers",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "One or more ledgers do not exist in this company."
+ },
+ {
+  "scenario": "F",
+  "id": "F4",
+  "desc": "PATCH Bita ledger",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Ledger not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F5",
+  "desc": "cancel Bita voucher",
+  "expected": "400/404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Voucher not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F6",
+  "desc": "GET Bita sales invoice",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Invoice not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F7",
+  "desc": "GET Bita batch",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Batch not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F8",
+  "desc": "Bita item opening",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Item not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F9",
+  "desc": "PATCH Bita cost centre",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Cost centre not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F10",
+  "desc": "PATCH Bita member",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F11",
+  "desc": "open bills of a Bita ledger",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "Ledger not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F12",
+  "desc": "set bank date on a Bita entry",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "An entry does not exist in this company."
+ },
+ {
+  "scenario": "F",
+  "id": "F13",
+  "desc": "use Bita cost centre on a Kohinoor entry",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "A cost centre does not exist in this company or is inactive."
+ },
+ {
+  "scenario": "F",
+  "id": "F14",
+  "desc": "purchase with a Bita item",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "One or more items do not exist in this company."
+ },
+ {
+  "scenario": "F",
+  "id": "F15",
+  "desc": "Kohinoor manager edits Bita user",
+  "expected": "404",
+  "actual": "404",
+  "pass": true,
+  "extra": "User not found."
+ },
+ {
+  "scenario": "F",
+  "id": "F16",
+  "desc": "non-super-admin consolidated TB",
+  "expected": "403",
+  "actual": "403",
+  "pass": true,
+  "extra": "Consolidated reports are for the super admin."
+ },
+ {
+  "scenario": "F",
+  "id": "F17",
+  "desc": "non-super-admin switch company",
+  "expected": "403",
+  "actual": "403",
+  "pass": true,
+  "extra": "Only a super admin can switch companies."
+ },
+ {
+  "scenario": "F",
+  "id": "F18",
+  "desc": "Kohinoor manager creates a user in Bita via companyId → user must land in Kohinoor",
+  "expected": "f7487905-c195-4e9d-bf51-c853cc7a46c6",
+  "actual": "f7487905-c195-4e9d-bf51-c853cc7a46c6",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F19",
+  "desc": "token edited to Bita companyId: guard pins user to Kohinoor",
+  "expected": "Kohinoor",
+  "actual": "Kohinoor",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F20",
+  "desc": "forged-company token still cannot read Bita voucher",
+  "expected": "404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F21",
+  "desc": "super admin after switch sees Kohinoor TB",
+  "expected": "591167.73",
+  "actual": "591167.73",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F22",
+  "desc": "consolidated TB returns both companies separately",
+  "expected": "2",
+  "actual": "2",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F23",
+  "desc": "operator GET /erp/reports/trial-balance",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F24",
+  "desc": "operator POST /erp/vouchers",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F25",
+  "desc": "operator GET /erp/vouchers",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F26",
+  "desc": "operator GET /erp/reports/yield",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F27",
+  "desc": "accountant GET /erp/users",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F28",
+  "desc": "accountant PATCH /erp/accounting/settings",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F29",
+  "desc": "accountant POST /erp/financial-years",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F30",
+  "desc": "operator GET /erp/audit",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F31",
+  "desc": "accountant GET /erp/audit",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F32",
+  "desc": "operator POST /erp/production/processing/preview",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F33",
+  "desc": "operator stock summary has quantities but no values",
+  "expected": "no value fields",
+  "actual": "{\"itemId\":\"2b8b3bac-7331-42c9-9a9c-e24100c94b66\",\"code\":\"QUARRY_DUST\",\"item\":\"Quarry Dust\",\"unit\":\"CFT\",\"category\":\"RAW_",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F34",
+  "desc": "operator dashboard has no money sections",
+  "expected": "no sales/cash",
+  "actual": "today,production",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F35",
+  "desc": "FIX QD-011: operator ledger list has no balances",
+  "expected": "no openingBalance",
+  "actual": "200, openingBalance field present=false",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F36",
+  "desc": "unknown permission strings are rejected",
+  "expected": "rejected",
+  "actual": "400; stored []",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F37",
+  "desc": "extra grant reports.financial takes effect immediately (no re-login)",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F38",
+  "desc": "no token → 401",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F39",
+  "desc": "garbage token → 401",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F40",
+  "desc": "expired token → 401",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F41",
+  "desc": "token with typ≠erp → 401",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F42",
+  "desc": "token signed with another secret → 401",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F43",
+  "desc": "deactivated user’s existing token stops working at once",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F44",
+  "desc": "admin cannot deactivate self",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F45",
+  "desc": "company admin cannot touch super admin",
+  "expected": "403/404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F46",
+  "desc": "FIX QD-012: after 10 wrong passwords the login ID is locked (429)",
+  "expected": "401×10 then 429",
+  "actual": "401,401,401,401,401,401,401,401,401,401,429,429; correct right after = 429",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F47",
+  "desc": "login timing similar for unknown vs known user (dummy hash)",
+  "expected": "similar",
+  "actual": "99ms vs 92ms",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F48",
+  "desc": "dev login off → 404",
+  "expected": "404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F49",
+  "desc": "Swagger in development mode (production returns 404, checked separately)",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F50",
+  "desc": "CORS: unknown origin gets no Access-Control-Allow-Origin",
+  "expected": "none",
+  "actual": "none",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F51",
+  "desc": "CORS: any localhost port allowed (dev convenience)",
+  "expected": "allowed",
+  "actual": "http://localhost:9999",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F52",
+  "desc": "SQL-injection-like search string is treated as text",
+  "expected": "200, 0 rows",
+  "actual": "200, 0 rows",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F53",
+  "desc": "users list never returns password hashes",
+  "expected": "no passwordHash",
+  "actual": "no passwordHash",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V1",
+  "desc": "unbalanced voucher",
+  "expected": "400",
+  "actual": "400 Debit (10.00) and credit (9.00) do not match; difference 1.00.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V2",
+  "desc": "single line",
+  "expected": "400",
+  "actual": "400 [\"entries must contain at least 2 elements\"]",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V3",
+  "desc": "line with both Dr and Cr",
+  "expected": "400",
+  "actual": "400 Line 1: a line is either debit or credit, not both.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V4",
+  "desc": "amount \"abc\"",
+  "expected": "400",
+  "actual": "400 [\"entries.0.debit must be a number (at most 12 digits before the decimal point)\"",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V5",
+  "desc": "negative amount",
+  "expected": "400",
+  "actual": "400 Line 1: amounts cannot be negative.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V6",
+  "desc": "impossible date 2026-02-30",
+  "expected": "400",
+  "actual": "400 date is not a real date.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V7",
+  "desc": "wrong voucherType",
+  "expected": "400",
+  "actual": "400 [\"voucherType must be one of the following values: PAYMENT, RECEIPT, JOURNAL, CO",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V8",
+  "desc": "journal touching a stock ledger",
+  "expected": "400",
+  "actual": "400 Finished Goods Stock is a stock ledger; it changes only through purchase, produc",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V9",
+  "desc": "contra with a non-cash ledger",
+  "expected": "400",
+  "actual": "400 Contra moves money between cash and bank ledgers only.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V10",
+  "desc": "payment that does not credit cash/bank",
+  "expected": "400",
+  "actual": "400 A payment must credit a cash or bank ledger.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V11",
+  "desc": "nonexistent ledger id",
+  "expected": "400",
+  "actual": "400 One or more ledgers do not exist in this company.",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V12",
+  "desc": "3-decimal amount 10.005 rounds half-up on both sides",
+  "expected": "201",
+  "actual": "201 \"\"",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V13",
+  "desc": "amount beyond Decimal(14,2) (1e13)",
+  "expected": "400",
+  "actual": "400 [\"entries.0.debit must be a number (at most 12 digits before the decimal point)\"",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V14",
+  "desc": "narration over 500 chars",
+  "expected": "400",
+  "actual": "400 [\"narration must be shorter than or equal to 500 characters\"]",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V15",
+  "desc": "FIX QD-023: take=-5 is clamped to 1",
+  "expected": "200, 1 row",
+  "actual": "200, 1 rows",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V16",
+  "desc": "take=100000 is clamped to 500",
+  "expected": "≤500",
+  "actual": "23",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V17",
+  "desc": "unknown division filter → 404",
+  "expected": "404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V18",
+  "desc": "bad report date → 400",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V19",
+  "desc": "malformed id → 404 (not 500)",
+  "expected": "404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V20",
+  "desc": "extra fields (companyId, systemKey) are stripped by whitelist",
+  "expected": "company f7487905-c195-4e9d-bf51-c853cc7a46c6, systemKey null",
+  "actual": "company f7487905-c195-4e9d-bf51-c853cc7a46c6, systemKey null",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V21",
+  "desc": "duplicate ledger name → 409",
+  "expected": "409",
+  "actual": "409",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V22",
+  "desc": "system ledger cannot be deactivated",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V23",
+  "desc": "customer ledger under INCOME refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V24",
+  "desc": "item opening after movements refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "API",
+  "id": "V25",
+  "desc": "posting to an inactive ledger refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H1",
+  "desc": "same key + same body twice → same voucher",
+  "expected": "4c041f01-6c4b-44a3-ab3b-dc7a6866d74a",
+  "actual": "4c041f01-6c4b-44a3-ab3b-dc7a6866d74a",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H2",
+  "desc": "same key + different body → 409",
+  "expected": "409",
+  "actual": "409",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H3",
+  "desc": "10 parallel requests with the same key → one voucher",
+  "expected": "1 voucher",
+  "actual": "1 in DB; statuses 201,201,201,201,201,201,201,201,201,201",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H4",
+  "desc": "NOTE: without a key, 3 identical submits create 3 vouchers (API-level; the UI always sends a key)",
+  "expected": "3",
+  "actual": "3",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H5",
+  "desc": "12 concurrent sales of 1 unit with stock 5 → exactly 5 succeed, stock 0",
+  "expected": "5 ok, stock 0",
+  "actual": "5 ok, stock 0, value 0; statuses 201/400",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H6",
+  "desc": "15 concurrent payments get 15 unique voucher numbers",
+  "expected": "15",
+  "actual": "15 unique of 15; statuses 201",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H7",
+  "desc": "payment numbers have no gaps (failed posts roll the number back)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H8",
+  "desc": "two concurrent batches each needing just over half the stock → only one succeeds",
+  "expected": "1",
+  "actual": "1",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H9",
+  "desc": "cancel racing a sale on the same item: both cannot leave stock inconsistent",
+  "expected": "invariants hold",
+  "actual": "cancel 400, sale 201",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "H",
+  "id": "H-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L1",
+  "desc": "posting on the lock date → 423",
+  "expected": "423",
+  "actual": "423",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L2",
+  "desc": "cancel inside lock → 423",
+  "expected": "423",
+  "actual": "423",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L3",
+  "desc": "RISK-CHECK: NEW ledger with an opening balance while books are locked",
+  "expected": "refused (opening balances sit at books start)",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L4",
+  "desc": "NOTE: bank date can still be set on a locked voucher (not an accounting change)",
+  "expected": "information",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L5",
+  "desc": "posting today (after lock) works",
+  "expected": "201",
+  "actual": "201",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L6",
+  "desc": "audit trail recorded VOUCHER, LEDGER, SETTINGS, MEMBER/ITEM changes today",
+  "expected": "VOUCHER,LEDGER,SETTINGS",
+  "actual": "SETTINGS,VOUCHER,BANK_RECO,LEDGER",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L7",
+  "desc": "audit has the lock change with before → after",
+  "expected": "LOCK row",
+  "actual": "2",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L8",
+  "desc": "creating an item writes an audit row",
+  "expected": "1",
+  "actual": "1",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L9",
+  "desc": "item opening stock writes an audit row",
+  "expected": "≥1",
+  "actual": "201; audit rows for item 2",
+  "pass": true
+ },
+ {
+  "scenario": "LOCK",
+  "id": "L10",
+  "desc": "NOTE (by design, Tally-style): item opening stock raises only the stock ledger opening → TB shows a difference until capital opening is entered",
+  "expected": "difference 1000",
+  "actual": "1000",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-1",
+  "desc": "with years defined, a date outside every year is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-2",
+  "desc": "first day of new year stamped with the current FY",
+  "expected": "0d3e566a-6e1e-4f7d-a612-7fcd5fab6aff",
+  "actual": "0d3e566a-6e1e-4f7d-a612-7fcd5fab6aff",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-3",
+  "desc": "P&L of previous year = 3000 (only entry in that year)",
+  "expected": "3000",
+  "actual": "3000",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-4a",
+  "desc": "FIX QD-005: close refused while an older voucher sits outside every year",
+  "expected": "400",
+  "actual": "400 1 posted voucher(s) dated before 2025-26 are outside every financial y",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-4",
+  "desc": "FIX QD-002/005: year-close profit = that year’s P&L (3000)",
+  "expected": "3000",
+  "actual": "3000",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-5",
+  "desc": "YEAR_CLOSE voucher balanced and dated year end",
+  "expected": "2026-03-31 balanced",
+  "actual": "2026-03-31 Dr 3000 Cr 3000",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-6",
+  "desc": "every P&L ledger is zero at year end after close (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-7",
+  "desc": "Reserves & Surplus credited with the closing profit",
+  "expected": "-3000",
+  "actual": "-3000",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-8",
+  "desc": "posting into the closed year → 423",
+  "expected": "423",
+  "actual": "423",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-9",
+  "desc": "P&L default period now starts the day after the closed year",
+  "expected": "2026-04-01",
+  "actual": "2026-04-01",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-10",
+  "desc": "balance sheet still balanced after close",
+  "expected": "true",
+  "actual": "true",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-11",
+  "desc": "BS current profit = current-period P&L after close",
+  "expected": "10220.65",
+  "actual": "10220.65",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-12",
+  "desc": "reopen without reason refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-13",
+  "desc": "reopen reverses the closing effect: Reserves back to 0",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-14",
+  "desc": "closing voucher kept but CANCELLED",
+  "expected": "CANCELLED",
+  "actual": "CANCELLED",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-15",
+  "desc": "closing a later year while an earlier one is open is refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-16",
+  "desc": "books health FY check green once the out-of-year voucher was cancelled",
+  "expected": "fy check true",
+  "actual": "fy ok=true: All inside.",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "G",
+  "id": "G-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF1",
+  "desc": "400 payments posted 20 at a time",
+  "expected": "info",
+  "actual": "9064 ms total, 22.7 ms/voucher",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-trial-balance",
+  "desc": "GET /erp/reports/trial-balance latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "27 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-balance-sheet",
+  "desc": "GET /erp/reports/balance-sheet latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "26 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-profit-loss",
+  "desc": "GET /erp/reports/profit-loss latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "9 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-dashboard",
+  "desc": "GET /erp/dashboard latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "154 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-books-health",
+  "desc": "GET /erp/reports/books-health latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "105 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-outstanding?side=DR",
+  "desc": "GET /erp/reports/outstanding?side=DR latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "16 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-stock-summary",
+  "desc": "GET /erp/reports/stock-summary latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "6 ms",
+  "pass": true
+ },
+ {
+  "scenario": "PERF",
+  "id": "PF-cash-flow",
+  "desc": "GET /erp/reports/cash-flow latency (985 entries in DB)",
+  "expected": "info",
+  "actual": "103 ms",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FK-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FK-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FK-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FK-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FK-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FB-INV1",
+  "desc": "every voucher has ΣDr = ΣCr (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FB-INV2",
+  "desc": "stock ledger balance = Σ item stockValue (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FB-INV3",
+  "desc": "item qty/value = Σ posted movements (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FB-INV4",
+  "desc": "no negative stock qty/value (DB)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ },
+ {
+  "scenario": "FINAL",
+  "id": "FB-INV5",
+  "desc": "Σ all ledger balances = 0 (DB trial balance)",
+  "expected": "0",
+  "actual": "0",
+  "pass": true
+ }
+]

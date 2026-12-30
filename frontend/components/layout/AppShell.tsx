@@ -6,7 +6,8 @@ import { useErp } from '@/lib/erp/session';
 import { CommandPalette } from './CommandPalette';
 import { Header } from './Header';
 import { InsideNav } from './InsideNav';
-import { NAV_GROUPS, Sidebar } from './Sidebar';
+import { GlobalHotkeys } from '@/components/erp/GlobalHotkeys';
+import { Sidebar, useNavGroups } from './Sidebar';
 
 /**
  * Main layout. Only the login card is shown until the user logs in; after that:
@@ -18,6 +19,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { me, loading } = useErp();
   const isLogin = pathname === '/erp/login';
+  // Groups and links this user may open: Alt+n goes to the group's first link the user is allowed to see (QD-028).
+  const groups = useNavGroups();
 
   // Every page needs a login.
   useEffect(() => {
@@ -32,18 +35,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setCommandOpen((prev) => !prev);
         return;
       }
-      // Alt+1 … Alt+9: jump to a sidebar group
+      // Alt+1 … Alt+9: jump to a sidebar group (its first link this user may open)
       if (e.altKey && /^[1-9]$/.test(e.key)) {
-        const target = NAV_GROUPS.find((g) => g.num === Number(e.key));
-        if (target) {
+        const target = groups.find((g) => g.num === Number(e.key));
+        const href = target && (target.items.some((i) => i.href === target.defaultHref) ? target.defaultHref : target.items[0]?.href);
+        if (href) {
           e.preventDefault();
-          router.push(target.defaultHref);
+          router.push(href);
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [router, me]);
+  }, [router, me, groups]);
 
   if (isLogin) return <div className="min-h-screen bg-[#f4f5f8] dark:bg-[#0e0e11]">{children}</div>;
   if (!me) return <div className="min-h-screen bg-[#f4f5f8] dark:bg-[#0e0e11]" />;
@@ -57,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 overflow-y-auto p-4 transition-all md:p-6 lg:p-8 print:overflow-visible print:p-0">{children}</main>
       </div>
       <CommandPalette isOpen={commandOpen} onClose={() => setCommandOpen(false)} />
+      <GlobalHotkeys />
     </div>
   );
 }

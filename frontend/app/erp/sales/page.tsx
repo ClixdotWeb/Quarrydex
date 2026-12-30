@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useAccountingSettings, useIdemKey } from '@/components/erp/accounting';
 import { LineItems } from '@/components/erp/LineItems';
 import { CreateLedgerDialog, itemOptions, ledgerOptions, useItems, useLedgers } from '@/components/erp/masters';
 import { Picker } from '@/components/erp/Picker';
@@ -40,6 +41,8 @@ export default function SalesPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState<string | null>(null);
+  const [idemKey] = useIdemKey();
+  const acc = useAccountingSettings();
 
   const customerOptions = useMemo(() => ledgerOptions(ledgers, (l) => ['CUSTOMER', 'CASH', 'BANK'].includes(l.nature)), [ledgers]);
   const itemOpts = useMemo(() => itemOptions(items, (i) => i.category === 'FINISHED_GOOD'), [items]);
@@ -69,14 +72,14 @@ export default function SalesPage() {
     setBusy(true);
     setError(null);
     try {
-      const inv = await erp.post<{ id: string }>('/sales-invoices', {
+      const inv = await erp.save<{ id: string }>('/sales-invoices', {
         date,
         customerLedgerId: customerId,
         vehicleNo: vehicleNo || undefined,
         narration: narration || undefined,
         splitTransport,
         lines: valid.map((l) => ({ itemId: l.itemId, qty: l.qty, baseRate: l.baseRate, transportRate: l.transportRate || '0' })),
-      });
+      }, idemKey);
       reloadItems();
       router.push(`/erp/sales/${inv.id}?new=1`);
     } catch (e) {
@@ -103,6 +106,11 @@ export default function SalesPage() {
         keys="Enter next · Ctrl+A save · Esc back"
         actions={<Kbd>F8</Kbd>}
       />
+      {acc.data?.gst.enabled && (
+        <div className="mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+          GST is on. Output GST (CGST + SGST, or IGST for another state) is added from each item’s GST rate. Set rates in Items.
+        </div>
+      )}
       <Panel>
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field label="Date">

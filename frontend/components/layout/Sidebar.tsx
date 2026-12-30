@@ -37,6 +37,8 @@ import {
   ListTree,
   Settings2,
   CalendarDays,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { useErp } from '@/lib/erp/session';
 import type { Permission } from '@/lib/erp/session';
@@ -156,6 +158,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Journal', href: '/erp/voucher/journal', icon: BookOpen, perm: 'vouchers.write', keys: 'F7' },
       { name: 'Contra', href: '/erp/voucher/contra', icon: ArrowLeftRight, perm: 'vouchers.write', keys: 'F4' },
       { name: 'Day Book', href: '/erp/daybook', icon: CalendarDays, perm: 'vouchers.read', keys: 'Alt+D' },
+      { name: 'Credit Note', href: '/erp/notes/credit', icon: Undo2, perm: 'vouchers.write', keys: 'Ctrl+F8' },
+      { name: 'Debit Note', href: '/erp/notes/debit', icon: Redo2, perm: 'vouchers.write', keys: 'Ctrl+F9' },
+      { name: 'Notes Register', href: '/erp/notes', icon: ClipboardList, perm: 'vouchers.read' },
+      { name: 'Stock Adjustment', href: '/erp/stock-adjustment', icon: Boxes, perm: 'vouchers.write', keys: 'Alt+F8' },
+      { name: 'Bank Reconciliation', href: '/erp/bank-reco', icon: Landmark, perm: 'vouchers.read', keys: 'Alt+K' },
+      { name: 'Accounts Setup', href: '/erp/accounts', icon: Settings2, perm: 'vouchers.read', keys: 'Alt+F12' },
     ],
   },
   {
@@ -174,6 +182,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { name: 'Profit & Loss', href: '/erp/reports/profit-loss', icon: TrendingUp, perm: 'reports.financial', keys: 'Alt+O' },
       { name: 'Expense Analysis', href: '/erp/reports/expenses', icon: PieChart, perm: 'reports.financial', keys: 'Alt+E' },
       { name: 'Division P&L', href: '/erp/reports/division-pl', icon: PieChart, perm: 'reports.financial', keys: 'Alt+P' },
+      { name: 'Outstanding', href: '/erp/reports/outstanding', icon: Receipt, perm: 'reports.financial', keys: 'Alt+Q' },
+      { name: 'Cash Flow', href: '/erp/reports/cash-flow', icon: Wallet, perm: 'reports.financial' },
+      { name: 'GST Summary', href: '/erp/reports/gst', icon: FileCheck2, perm: 'reports.financial' },
+      { name: 'Cost Centre P&L', href: '/erp/reports/cost-centres', icon: Truck, perm: 'reports.financial' },
+      { name: 'Production Cost Check', href: '/erp/reports/production-cost', icon: Factory, perm: 'reports.financial' },
+      { name: 'Books Health', href: '/erp/reports/books-health', icon: ShieldCheck, perm: 'reports.financial' },
+      { name: 'Audit Trail', href: '/erp/reports/audit', icon: Activity, perm: 'audit.read' },
     ],
   },
 ];

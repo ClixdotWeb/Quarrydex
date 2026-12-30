@@ -190,6 +190,8 @@ let browser, page;
 
   console.log('\nI. Operator restrictions');
   await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank'); // leave the app first, so no request of the old page races the logout
+  await page.context().clearCookies(); // log out: the session is an httpOnly cookie
   await login('kohinoor.operator');
   const nav = await page.locator('aside').first().innerText();
   ok(!nav.includes('Trial Balance') && !nav.includes('Payment') && nav.includes('Production Batch'), 'operator menu: production yes, accounts no', nav);
@@ -202,6 +204,8 @@ let browser, page;
 
   console.log('\nJ. Super admin: switch to Bita, blasting with per-hole hints');
   await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank'); // leave the app first, so no request of the old page races the logout
+  await page.context().clearCookies(); // log out: the session is an httpOnly cookie
   await login('superadmin');
   await page.getByTitle('Switch company').click();
   await page.getByRole('listbox').getByRole('button', { name: /Bita/ }).click();
@@ -255,7 +259,9 @@ let browser, page;
   await waitText('ADD EMPLOYEE');
   ok(r1.status() === 200 && !(await page.locator('body').innerText()).includes('Not connected yet'), 'old Employees screen works on real data (no notice)');
   ok((await page.goto(BASE + '/weighbridge')).status() === 404, 'weighbridge (old backend) stays removed for now');
-  await page.evaluate(() => localStorage.removeItem('quarrydex_erp_token'));
+  // The session is an httpOnly cookie: page scripts cannot read it (checked here), and logging out = clearing it.
+  ok(await page.evaluate(() => !document.cookie.includes('qd_session') && !localStorage.getItem('quarrydex_erp_token')), 'session token is not readable by page scripts (httpOnly cookie)');
+  await page.context().clearCookies();
   await page.goto(BASE + '/erp/daybook');
   await page.waitForURL('**/erp/login');
   ok((await page.locator('aside').count()) === 0, 'logged out: login only, no menus');
@@ -289,7 +295,7 @@ let browser, page;
   await waitText('ADD VEHICLE');
   await page.getByRole('button', { name: 'ADD VEHICLE' }).click();
   const reg = 'KL07UI' + Date.now().toString(36).slice(-4).toUpperCase();
-  await page.getByLabel('Name', { exact: true }).fill('Tipper UI');
+  await page.getByLabel('Name', { exact: true }).fill('Tipper UI ' + reg.slice(-4));
   await page.getByLabel('Registration no.').fill(reg);
   await page.keyboard.press('Control+a');
   await waitText(reg);
@@ -298,6 +304,87 @@ let browser, page;
   await page.goto(BASE + '/office/users');
   await page.waitForURL('**/erp/users');
   ok(true, 'Office → Users opens the real user list');
+
+  console.log('\nO. Accounting screens by keyboard');
+  await page.goto(BASE + '/erp');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank'); // leave the app first, so no request of the old page races the logout
+  await page.context().clearCookies(); // log out: the session is an httpOnly cookie
+  await login('kohinoor.manager');
+  // receipt that settles a bill: F6, Cash Dr, customer Cr, "Oldest first"
+  await page.keyboard.press('F6');
+  await page.waitForURL('**/erp/voucher/receipt');
+  const rl = page.locator('input[data-row-ledger]');
+  await pick(rl.nth(0), 'Cash');
+  await page.keyboard.type('100');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(150);
+  await page.keyboard.type('Builder Customer');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Enter');
+  await waitText('Bill-wise: settle against');
+  ok(true, 'customer line shows its open bills');
+  await page.getByRole('button', { name: 'Oldest first' }).click();
+  await waitText('Settled: ₹ 100.00');
+  ok(true, '"Oldest first" settles the oldest bill');
+  await shot('10-receipt-billwise');
+  await page.keyboard.press('Control+a');
+  await waitText('Saved RCT-');
+  ok(true, 'receipt with bill allocation saved (Ctrl+A)');
+
+  await page.keyboard.press('Control+F8');
+  await page.waitForURL('**/erp/notes/credit');
+  ok(true, 'Ctrl+F8 opens the credit note');
+  await pick(page.getByRole('combobox').first(), 'Builder Customer');
+  await page.locator('select').filter({ hasText: 'Amount only' }).selectOption('amount');
+  await page.getByLabel('Amount (before GST)').fill('250');
+  await page.getByLabel('Reason').fill('rate difference');
+  await page.keyboard.press('Control+a');
+  await waitText('Saved CN-');
+  ok(true, 'amount-only credit note saved by keyboard');
+  await shot('11-credit-note');
+
+  await page.keyboard.press('Control+F9');
+  await page.waitForURL('**/erp/notes/debit');
+  ok(true, 'Ctrl+F9 opens the debit note');
+  await page.keyboard.press('Alt+F8');
+  await page.waitForURL('**/erp/stock-adjustment');
+  await waitText('Book stock');
+  ok(true, 'Alt+F8 opens the stock count');
+  await page.keyboard.press('Alt+q');
+  await page.waitForURL('**/erp/reports/outstanding');
+  await waitText('Outstanding Receivables');
+  await waitText('Builder Customer');
+  ok(true, 'Alt+Q outstanding lists the customer');
+  await shot('12-outstanding');
+  await page.keyboard.press('Alt+k');
+  await page.waitForURL('**/erp/bank-reco');
+  await waitText('Balance as per bank');
+  ok(true, 'Alt+K bank reconciliation');
+  await page.keyboard.press('Alt+F12');
+  await page.waitForURL('**/erp/accounts');
+  await waitText('Financial years');
+  await waitText('GST on invoices');
+  ok(/period lock/i.test(await text()) && /GST on invoices/i.test(await text()), 'Alt+F12 accounts setup: years, lock, GST');
+  await shot('13-accounts-setup');
+  for (const [url, t] of [
+    ['/erp/reports/cash-flow', 'Money in'],
+    ['/erp/reports/gst', 'Net GST payable'],
+    ['/erp/reports/cost-centres', 'Cost Centre P&L'],
+    ['/erp/reports/production-cost', 'Absorbed into stock'],
+    ['/erp/reports/books-health', 'Trial balance agrees'],
+    ['/erp/reports/audit', 'Audit Trail'],
+    ['/erp/notes', 'Credit / Debit Notes'],
+  ]) {
+    await page.goto(BASE + url);
+    await waitText(t);
+    ok(true, `${url} loads`);
+  }
+  await page.locator('h1').first().click();
+  await page.keyboard.press('?');
+  await waitText('Keyboard shortcuts');
+  ok((await text()).includes('Credit Note'), '"?" shows every shortcut');
+  await page.keyboard.press('Escape');
 
   console.log('\nM. Browser console');
   ok(consoleErrors.length === 0, 'no JavaScript errors in the console', consoleErrors.slice(0, 5));

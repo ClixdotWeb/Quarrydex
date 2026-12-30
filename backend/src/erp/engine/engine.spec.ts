@@ -150,3 +150,59 @@ test('mergeEntries groups same ledger/side/division', () => {
   assert.equal(merged.length, 2);
   assert.equal(s(merged[0].debit), '25');
 });
+
+// ---------------- accounting rules (24 Dec 2026) ----------------
+import { ageingBucket, checkAllocation, daysBetween, isInterState, splitGst, yearCloseEntries } from './accounting';
+
+test('GST intra-state 5% on 42,000 → CGST 1,050 + SGST 1,050', () => {
+  const t = splitGst(42000, 5, false);
+  assert.equal(s(t.cgst), '1050');
+  assert.equal(s(t.sgst), '1050');
+  assert.equal(s(t.igst), '0');
+  assert.equal(s(t.total), '2100');
+});
+
+test('GST inter-state 5% on 42,000 → IGST 2,100; odd paise split stays exact per half', () => {
+  assert.equal(s(splitGst(42000, 5, true).igst), '2100');
+  const odd = splitGst(333.33, 5, false); // 8.33325 each → 8.33
+  assert.equal(s(odd.cgst), '8.33');
+  assert.equal(s(odd.total), '16.66');
+  assert.equal(isInterState('32', '33'), true);
+  assert.equal(isInterState('32', null), false);
+  assert.throws(() => splitGst(100, 120, false));
+});
+
+test('ageing buckets and day counts', () => {
+  assert.equal(ageingBucket(-5), '0-30');
+  assert.equal(ageingBucket(30), '0-30');
+  assert.equal(ageingBucket(31), '31-60');
+  assert.equal(ageingBucket(90), '61-90');
+  assert.equal(ageingBucket(91), '90+');
+  assert.equal(daysBetween('2026-01-01', '2026-03-01'), 59);
+});
+
+test('year close: profit 6,000 moves to reserves; every P&L ledger reversed; voucher balances', () => {
+  const { lines, profit } = yearCloseEntries(
+    [
+      { ledgerId: 'sales', balance: d(-20000) }, // income, Cr
+      { ledgerId: 'cogs', balance: d(10000) },
+      { ledgerId: 'rent', balance: d(4000) },
+      { ledgerId: 'zero', balance: d(0) },
+    ],
+    'reserves',
+  );
+  assert.equal(s(profit), '6000');
+  assert.equal(lines.length, 4);
+  const dr = sum(lines.map((l: any) => d(l.debit ?? 0)));
+  const cr = sum(lines.map((l: any) => d(l.credit ?? 0)));
+  assert.equal(s(dr), s(cr));
+  assert.deepEqual(lines.find((l) => l.ledgerId === 'reserves'), { ledgerId: 'reserves', credit: d(6000) });
+  const loss = yearCloseEntries([{ ledgerId: 'rent', balance: d(500) }], 'reserves');
+  assert.equal(s(loss.profit), '-500');
+});
+
+test('bill allocation never exceeds what is open', () => {
+  assert.equal(s(checkAllocation({ billAmount: 50000, allocated: 0, requested: 35000 }, 'INV-2')), '15000');
+  assert.throws(() => checkAllocation({ billAmount: 25000, allocated: 20000, requested: 5000.01 }, 'INV-1'), /only 5000.00/);
+  assert.throws(() => checkAllocation({ billAmount: 100, allocated: 0, requested: 0 }, 'X'));
+});

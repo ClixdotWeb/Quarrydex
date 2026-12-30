@@ -19,6 +19,10 @@ interface Invoice {
   customer: string;
   vehicleNo: string | null;
   totalAmount: string;
+  taxAmount?: string;
+  taxableAmount?: string;
+  customerGstin?: string | null;
+  taxes?: { kind: string; rate: string; amount: string }[];
   lines: { item: string; unit: string; qty: string; rate: string; amount: string; baseRate?: string; transportRate?: string; costValue?: string }[];
 }
 
@@ -70,6 +74,7 @@ export default function InvoicePage() {
           <div>
             <div className="text-xs font-semibold uppercase text-zinc-500">Bill to</div>
             <div className="font-semibold">{inv.customer}</div>
+            {inv.customerGstin && <div className="text-xs">GSTIN {inv.customerGstin}</div>}
           </div>
           {inv.vehicleNo && (
             <div className="text-right">
@@ -106,6 +111,24 @@ export default function InvoicePage() {
             ))}
           </tbody>
           <tfoot>
+            {Number(inv.taxAmount ?? 0) > 0 && (
+              <>
+                <tr>
+                  <td colSpan={internal ? 5 : 4} className="pt-3 text-right text-sm">
+                    Taxable value
+                  </td>
+                  <td className="pt-3 text-right tabular-nums">{inr(inv.taxableAmount)}</td>
+                </tr>
+                {(inv.taxes ?? []).map((t) => (
+                  <tr key={t.kind + t.rate}>
+                    <td colSpan={internal ? 5 : 4} className="text-right text-sm">
+                      {t.kind} @ {Number(t.rate)}%
+                    </td>
+                    <td className="text-right tabular-nums">{inr(t.amount)}</td>
+                  </tr>
+                ))}
+              </>
+            )}
             <tr>
               <td colSpan={internal ? 5 : 4} className="pt-3 text-right font-semibold">
                 Total

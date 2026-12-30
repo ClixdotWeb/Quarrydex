@@ -54,7 +54,7 @@ export function InsideNav() {
                     ? 'text-white dark:text-zinc-950 font-bold'
                     : 'text-zinc-600 dark:text-zinc-400 bg-[#f4f5f8] dark:bg-zinc-850 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-black/[0.04] dark:border-white/[0.06]'
                 }`}
-                title={`Switch to ${sub.name} (Shortcut: ${idx + 1})`}
+                title={`Switch to ${sub.name}`}
               >
                 {/* Fluid Spring Morphing Pill */}
                 {isActive && (

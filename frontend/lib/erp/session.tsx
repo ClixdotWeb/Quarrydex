@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { erp, erpToken } from './api';
+import { clearOldToken, erp } from './api';
 
 export type ErpRole = 'SUPER_ADMIN' | 'COMPANY_ADMIN' | 'ACCOUNTANT' | 'OPERATOR';
 export type Permission =
@@ -12,7 +12,9 @@ export type Permission =
   | 'vouchers.read'
   | 'vouchers.write'
   | 'reports.financial'
-  | 'users.manage';
+  | 'users.manage'
+  | 'accounts.admin'
+  | 'audit.read';
 
 export interface Company {
   id: string;
@@ -66,39 +68,39 @@ export function ErpSessionProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   useEffect(() => {
-    if (!erpToken.get()) {
-      setLoading(false);
-      return;
-    }
+    // The session cookie is httpOnly, so ask the server who is logged in (401 = nobody).
+    clearOldToken();
     erp
       .get<Me>('/auth/me')
       .then(setMe)
-      .catch(() => erpToken.clear())
+      .catch(() => setMe(null))
       .finally(() => setLoading(false));
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     const r = await erp.post<Me & { accessToken: string }>('/auth/login', { username, password });
-    erpToken.set(r.accessToken);
     setMe({ user: r.user, permissions: r.permissions, activeCompany: r.activeCompany, companies: r.companies });
   }, []);
 
   const loginAs = useCallback(async (username: string) => {
     const r = await erp.post<Me & { accessToken: string }>('/auth/dev-login', { username });
-    erpToken.set(r.accessToken);
     setMe({ user: r.user, permissions: r.permissions, activeCompany: r.activeCompany, companies: r.companies });
     setCompanyVersion((v) => v + 1);
   }, []);
 
   const logout = useCallback(() => {
-    erpToken.clear();
-    setMe(null);
-    window.location.href = '/erp/login';
+    // Clear the httpOnly cookie on the server, then go to the login page.
+    erp
+      .post('/auth/logout')
+      .catch(() => undefined)
+      .finally(() => {
+        setMe(null);
+        window.location.href = '/erp/login';
+      });
   }, []);
 
   const switchCompany = useCallback(async (companyId: string) => {
     const r = await erp.post<Me & { accessToken: string }>('/auth/switch-company', { companyId });
-    erpToken.set(r.accessToken);
     setMe({ user: r.user, permissions: r.permissions, activeCompany: r.activeCompany, companies: r.companies });
     setCompanyVersion((v) => v + 1);
   }, []);

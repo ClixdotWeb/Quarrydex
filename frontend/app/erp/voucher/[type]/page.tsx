@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Allocation, BillAllocator, useIdemKey } from '@/components/erp/accounting';
 import { CreateLedgerDialog, Ledger, ledgerOptions, useLedgers } from '@/components/erp/masters';
 import { Picker } from '@/components/erp/Picker';
 import { Btn, ErrorBox, Field, Kbd, NumInput, PageHeader, Panel, SelectInput, TextInput } from '@/components/erp/ui';
@@ -26,6 +27,8 @@ interface Row {
   side: 'Dr' | 'Cr';
   ledgerId: string | null;
   amount: string;
+  costCentreId?: string;
+  allocations?: Allocation[];
 }
 
 let rowSeq = 1;
@@ -58,6 +61,11 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ id: string; voucherNumber: string } | null>(null);
   const [creating, setCreating] = useState<{ rowKey: number; name: string } | null>(null);
+  const [instrumentNo, setInstrumentNo] = useState('');
+  const [instrumentDate, setInstrumentDate] = useState('');
+  const [idemKey, renewKey] = useIdemKey();
+  const costCentres = useData<{ id: string; name: string; kind: string; isActive: boolean }[]>('/cost-centres');
+  const ledgerById = useMemo(() => new Map(ledgers.map((l) => [l.id, l])), [ledgers]);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,18 +121,28 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
     setBusy(true);
     setError(null);
     try {
-      const v = await erp.post<{ id: string; voucherNumber: string }>('/vouchers', {
-        voucherType: cfg.api,
-        date,
-        division,
-        referenceNo: referenceNo || undefined,
-        narration: narration || undefined,
-        entries: complete.map((r) => ({ ledgerId: r.ledgerId, [r.side === 'Dr' ? 'debit' : 'credit']: r.amount })),
-      });
+      const v = await erp.save<{ id: string; voucherNumber: string }>(
+        '/vouchers',
+        {
+          voucherType: cfg.api,
+          date,
+          division,
+          referenceNo: referenceNo || undefined,
+          narration: narration || undefined,
+          instrumentNo: instrumentNo || undefined,
+          instrumentDate: instrumentDate || undefined,
+          entries: complete.map((r) => ({ ledgerId: r.ledgerId, [r.side === 'Dr' ? 'debit' : 'credit']: r.amount, costCentreId: r.costCentreId || undefined })),
+          allocations: complete.flatMap((r) => (r.allocations ?? []).map((a) => ({ ledgerId: r.ledgerId, billRefId: a.billRefId, amount: a.amount }))),
+        },
+        idemKey,
+      );
+      renewKey();
       setSaved(v);
       setRows([newRow('Dr'), newRow('Cr')]);
       setNarration('');
       setReferenceNo('');
+      setInstrumentNo('');
+      setInstrumentDate('');
       setTimeout(() => formRef.current?.querySelector<HTMLInputElement>('[data-row-ledger]')?.focus(), 0);
     } catch (e) {
       setError(errMsg(e));
@@ -174,6 +192,16 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
           <Field label="Ref. no." className="col-span-2 md:col-span-2">
             <TextInput value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} placeholder="Bill / cheque no. (optional)" />
           </Field>
+          {rows.some((r) => r.ledgerId && ledgerById.get(r.ledgerId)?.nature === 'BANK') && (
+            <>
+              <Field label="Cheque / UTR no.">
+                <TextInput value={instrumentNo} onChange={(e) => setInstrumentNo(e.target.value)} placeholder="For bank reconciliation" />
+              </Field>
+              <Field label="Cheque date">
+                <TextInput type="date" value={instrumentDate} onChange={(e) => setInstrumentDate(e.target.value)} />
+              </Field>
+            </>
+          )}
         </div>
 
         <div className="grid grid-cols-[4.5rem_1fr_9rem_9rem_2rem] items-center gap-2 border-b border-border pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -231,6 +259,12 @@ function VoucherForm({ type }: { type: keyof typeof TYPES }) {
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
+              <RowExtras
+                row={r}
+                ledger={r.ledgerId ? ledgerById.get(r.ledgerId) : undefined}
+                costCentres={(costCentres.data ?? []).filter((c) => c.isActive)}
+                onChange={(patch) => update(r.key, patch)}
+              />
             </div>
           ))}
         </div>
@@ -290,6 +324,57 @@ function PickerWithMarker(props: React.ComponentProps<typeof Picker>) {
   return (
     <div ref={wrap}>
       <Picker {...props} />
+    </div>
+  );
+}
+
+/**
+ * Under a voucher line: bill-wise settlement for a customer / supplier line, and the cost centre
+ * (vehicle / machine / site) for an income or expense line.
+ */
+function RowExtras({
+  row,
+  ledger,
+  costCentres,
+  onChange,
+}: {
+  row: Row;
+  ledger?: Ledger;
+  costCentres: { id: string; name: string }[];
+  onChange: (patch: Partial<Row>) => void;
+}) {
+  if (!ledger) return null;
+  const party = ledger.billWise && (ledger.nature === 'CUSTOMER' || ledger.nature === 'SUPPLIER');
+  const pl = ['INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE'].includes(ledger.group);
+  if (!party && !(pl && costCentres.length)) return null;
+  return (
+    <div className="col-span-5 pl-[4.5rem] pr-10 pb-1">
+      {party && toPaise(row.amount) > 0 && (
+        <BillAllocator
+          ledgerId={ledger.id}
+          settleSide={row.side === 'Cr' ? 'DR' : 'CR'}
+          available={fromPaise(toPaise(row.amount))}
+          value={row.allocations ?? []}
+          onChange={(allocations) => onChange({ allocations })}
+        />
+      )}
+      {pl && costCentres.length > 0 && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Cost centre
+          <select
+            className="h-7 rounded border border-input bg-background px-1.5 text-xs text-foreground"
+            value={row.costCentreId ?? ''}
+            onChange={(e) => onChange({ costCentreId: e.target.value || undefined })}
+          >
+            <option value="">— none —</option>
+            {costCentres.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   );
 }

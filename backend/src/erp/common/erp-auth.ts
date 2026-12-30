@@ -22,13 +22,25 @@ export type ErpPermission =
   | 'vouchers.read'
   | 'vouchers.write'
   | 'reports.financial'
-  | 'users.manage';
+  | 'users.manage'
+  /** Financial years, year-end close, period lock, accounting policies (GST, warnings, production cost mode). */
+  | 'accounts.admin'
+  /** Audit trail. */
+  | 'audit.read';
+
+/** Every permission that exists (extra grants on a user must be one of these). */
+export const ERP_PERMISSIONS: ErpPermission[] = ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'users.manage', 'accounts.admin', 'audit.read'];
+
+/** Session cookie (httpOnly, so page scripts cannot read the token). */
+export const SESSION_COOKIE = 'qd_session';
+/** Header the web app sends on every request; a cookie-only request that changes data must carry it (CSRF guard). */
+export const CSRF_HEADER = 'x-requested-with';
 
 /** Role → permissions. users.permissions can grant extra ones per user. */
 export const ROLE_PERMISSIONS: Record<ErpRole, ErpPermission[]> = {
-  SUPER_ADMIN: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'users.manage'],
-  COMPANY_ADMIN: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'users.manage'],
-  ACCOUNTANT: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial'],
+  SUPER_ADMIN: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'users.manage', 'accounts.admin', 'audit.read'],
+  COMPANY_ADMIN: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'users.manage', 'accounts.admin', 'audit.read'],
+  ACCOUNTANT: ['masters.read', 'masters.write', 'production.write', 'production.read', 'vouchers.read', 'vouchers.write', 'reports.financial', 'audit.read'],
   // Operators enter production / blasting logs and see the yield report; no ledgers, vouchers or balance sheet.
   OPERATOR: ['masters.read', 'production.write', 'production.read'],
 };
@@ -82,8 +94,16 @@ export class ErpAuthGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest();
     const header: string | undefined = req.headers?.authorization;
-    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    // The web app uses the httpOnly session cookie; API clients and scripts use a Bearer token.
+    const cookie: string | undefined = req.cookies?.[SESSION_COOKIE];
+    const token = bearer ?? cookie;
     if (!token) throw new UnauthorizedException('Login required.');
+    // A cookie is sent by the browser automatically, so a cookie-only request that changes data must also
+    // carry the app's custom header (another site cannot add it without a CORS preflight, which is refused).
+    if (!bearer && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.headers?.[CSRF_HEADER]) {
+      throw new ForbiddenException('Missing request header. Reload the page and try again.');
+    }
 
     let payload: ErpTokenPayload;
     try {

@@ -2,10 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { BatchType, Ledger } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ErpUser } from '../common/erp-auth';
-import { PostingService, StockBook, Tx, parseDate } from '../core/posting.service';
+import { PostingService, StockBook, Tx, makeIdem, parseDate } from '../core/posting.service';
 import { BlastingBatchDto, ProcessingBatchDto } from '../dto';
 import { computeBlastingBatch, computeProcessingBatch } from '../engine/costing';
-import { EngineError, d, money, qty, sum } from '../engine/decimal';
+import { EngineError, checkListSize, d, money, qty, sum } from '../engine/decimal';
 import { EntryInput } from '../engine/posting';
 
 /** Shape of companies.productionDefaults (all editable per company; the engine never hardcodes them). */
@@ -95,7 +95,7 @@ export class ProductionService {
 
   // ---------------- processing (washing / plant) ----------------
 
-  private async buildProcessing(tx: Tx, u: ErpUser, dto: ProcessingBatchDto) {
+  private async buildProcessing(tx: Tx, u: ErpUser, dto: ProcessingBatchDto, lock = true) {
     const company = await tx.company.findUniqueOrThrow({ where: { id: u.companyId } });
     const all = (company.productionDefaults ?? {}) as ProductionDefaults;
     const defaults = dto.batchType === 'WASHING' ? all.washing : all.plantProcessing;
@@ -118,7 +118,7 @@ export class ProductionService {
     if (outIds.includes(dto.inputItemId)) throw new EngineError('Output item cannot be the same as the input item.');
 
     const book = new StockBook(tx, u.companyId);
-    await book.load([dto.inputItemId, ...outIds]);
+    await book.load([dto.inputItemId, ...outIds], { lock });
     const input = book.item(dto.inputItemId);
     if (input.category !== 'RAW_MATERIAL') throw new EngineError(`${input.name} is not a raw material.`);
     for (const id of outIds) {
@@ -141,7 +141,7 @@ export class ProductionService {
 
   async previewProcessing(u: ErpUser, dto: ProcessingBatchDto) {
     return this.posting.run(async (tx) => {
-      const { book, input, calc, costLedgers, directCosts } = await this.buildProcessing(tx, u, dto);
+      const { book, input, calc, costLedgers, directCosts } = await this.buildProcessing(tx, u, dto, false);
       return {
         input: { item: input.name, unit: input.unit, qty: calc.inputQty, avgCost: input.avgCost, value: calc.inputCost },
         wastagePct: calc.wastagePct,
@@ -156,17 +156,53 @@ export class ProductionService {
     });
   }
 
-  async createProcessing(u: ErpUser, dto: ProcessingBatchDto) {
-    return this.posting.run(async (tx) => {
+  /**
+   * Where a batch's direct costs are credited (R1): ABSORB → each expense ledger (they net off against the
+   * bills booked there); ACCRUE → Production Expenses Payable (cleared when the contractor is paid).
+   * Also returns the "cost not booked yet" warnings when that check is switched on.
+   */
+  private async directCostPolicy(tx: Tx, companyId: string, costs: { ledgerId: string; amount: any; name: string }[]) {
+    const settings = await this.posting.settings(tx, companyId);
+    const warnings: string[] = [];
+    if (settings.productionCostMode === 'ACCRUE') {
+      const payable = await this.posting.ledgerByKey(tx, companyId, 'PRODUCTION_PAYABLE');
+      return { creditLedger: () => payable.id, warnings };
+    }
+    if (settings.warnings.productionCost && costs.length) {
+      const bal = await this.posting.currentBalances(tx, companyId, [...new Set(costs.map((c) => c.ledgerId))]);
+      for (const c of costs) {
+        const booked = bal.get(c.ledgerId) ?? d(0);
+        if (booked.lt(money(c.amount))) {
+          warnings.push(`${c.name}: this batch absorbs ${money(c.amount).toFixed(2)} but only ${money(booked.gt(0) ? booked : 0).toFixed(2)} is booked (enter the bill / payment first).`);
+        }
+      }
+    }
+    return { creditLedger: (id: string) => id, warnings };
+  }
+
+  private loadBatchByVoucher = async (companyId: string, voucherId: string) => {
+    const b = await this.prisma.productionBatch.findUnique({ where: { voucherId } });
+    return this.getBatch(companyId, b!.id);
+  };
+
+  async createProcessing(u: ErpUser, dto: ProcessingBatchDto, idemKey?: string) {
+    const idem = makeIdem(idemKey, dto);
+    return this.posting.idempotent(u.companyId, idem, (vid) => this.loadBatchByVoucher(u.companyId, vid), () => this.posting.run(async (tx) => {
       const { book, input, calc, directCosts } = await this.buildProcessing(tx, u, dto);
       if (calc.totalCost.lte(0)) throw new EngineError('This batch has no cost. Give the input stock a cost (purchase or opening rate) or add direct costs.');
       const date = parseDate(dto.date);
       const division = await this.posting.division(tx, u.companyId, dto.division, 'PLANT');
+      const costLedgers = await tx.ledger.findMany({ where: { id: { in: directCosts.map((c) => c.ledgerId) } }, select: { id: true, name: true } });
+      const policy = await this.directCostPolicy(
+        tx,
+        u.companyId,
+        directCosts.map((c) => ({ ledgerId: c.ledgerId, amount: c.amount, name: costLedgers.find((l) => l.id === c.ledgerId)?.name ?? 'Direct cost' })),
+      );
 
       const entries: EntryInput[] = [
         ...calc.outputs.filter((o) => o.value.gt(0)).map((o) => ({ ledgerId: book.item(o.key).stockLedgerId, debit: o.value })),
         ...(calc.inputCost.gt(0) ? [{ ledgerId: input.stockLedgerId, credit: calc.inputCost }] : []),
-        ...directCosts.map((c) => ({ ledgerId: c.ledgerId, credit: money(c.amount) })),
+        ...directCosts.map((c) => ({ ledgerId: policy.creditLedger(c.ledgerId), credit: money(c.amount) })),
       ];
       const label = dto.batchType === 'WASHING' ? 'Washing' : 'Plant processing';
       const batchNumber = await this.posting.nextNumber(tx, u.companyId, `BATCH_${dto.batchType}`, BATCH_PREFIX[dto.batchType]);
@@ -180,6 +216,9 @@ export class ProductionService {
         entries,
         createdById: u.userId,
         allowStockLedgers: true,
+        idem,
+        warnings: policy.warnings,
+        confirmWarnings: dto.confirmWarnings,
       });
       const batch = await tx.productionBatch.create({
         data: {
@@ -210,12 +249,12 @@ export class ProductionService {
         if (o.qty.gt(0)) await book.move(o.key, 'in', o.qty, o.value, { ...meta, type: 'PRODUCTION_IN' });
       }
       return this.getBatchTx(tx, u.companyId, batch.id);
-    });
+    }));
   }
 
   // ---------------- blasting ----------------
 
-  private async buildBlasting(tx: Tx, u: ErpUser, dto: BlastingBatchDto) {
+  private async buildBlasting(tx: Tx, u: ErpUser, dto: BlastingBatchDto, lock = true) {
     const company = await tx.company.findUniqueOrThrow({ where: { id: u.companyId } });
     const defaults = ((company.productionDefaults ?? {}) as ProductionDefaults).blasting;
     const yieldRatioPct = dto.yieldRatioPct ?? defaults?.yieldRatioPct;
@@ -235,7 +274,7 @@ export class ProductionService {
     const consumables = [...merged.entries()].filter(([, q]) => q.gt(0)).map(([itemId, q]) => ({ itemId, qty: q }));
 
     const book = new StockBook(tx, u.companyId);
-    await book.load([outputItemId, ...consumables.map((c) => c.itemId)]);
+    await book.load([outputItemId, ...consumables.map((c) => c.itemId)], { lock });
     const output = book.item(outputItemId);
     if (output.category !== 'RAW_MATERIAL') throw new EngineError(`${output.name} should be the raw stone item (RAW_MATERIAL).`);
     for (const c of consumables) {
@@ -264,7 +303,7 @@ export class ProductionService {
 
   async previewBlasting(u: ErpUser, dto: BlastingBatchDto) {
     return this.posting.run(async (tx) => {
-      const b = await this.buildBlasting(tx, u, dto);
+      const b = await this.buildBlasting(tx, u, dto, false);
       return {
         holesDrilled: b.calc.holesDrilled,
         yieldRatioPct: b.calc.yieldRatioPct,
@@ -283,22 +322,27 @@ export class ProductionService {
     });
   }
 
-  async createBlasting(u: ErpUser, dto: BlastingBatchDto) {
-    return this.posting.run(async (tx) => {
+  async createBlasting(u: ErpUser, dto: BlastingBatchDto, idemKey?: string) {
+    const idem = makeIdem(idemKey, dto);
+    return this.posting.idempotent(u.companyId, idem, (vid) => this.loadBatchByVoucher(u.companyId, vid), () => this.posting.run(async (tx) => {
       const b = await this.buildBlasting(tx, u, dto);
       if (b.calc.totalCost.lte(0)) throw new EngineError('This blast has no cost. Enter consumables used, drilling or labour cost.');
       const date = parseDate(dto.date);
       const division = await this.posting.division(tx, u.companyId, dto.division, 'QUARRY');
       const drilling = money(dto.drillingCost ?? 0);
       const labour = money(dto.blastingLabourCost ?? 0);
+      const policy = await this.directCostPolicy(tx, u.companyId, [
+        ...(drilling.gt(0) ? [{ ledgerId: b.drillingLedger.id, amount: drilling, name: b.drillingLedger.name }] : []),
+        ...(labour.gt(0) ? [{ ledgerId: b.labourLedger.id, amount: labour, name: b.labourLedger.name }] : []),
+      ]);
 
       const entries: EntryInput[] = [
         { ledgerId: b.output.stockLedgerId, debit: b.calc.totalCost },
         ...b.consumables
           .map((c, i) => ({ ledgerId: b.book.item(c.itemId).stockLedgerId, credit: b.consumableValues[i] }))
           .filter((e) => e.credit.gt(0)),
-        ...(drilling.gt(0) ? [{ ledgerId: b.drillingLedger.id, credit: drilling }] : []),
-        ...(labour.gt(0) ? [{ ledgerId: b.labourLedger.id, credit: labour }] : []),
+        ...(drilling.gt(0) ? [{ ledgerId: policy.creditLedger(b.drillingLedger.id), credit: drilling }] : []),
+        ...(labour.gt(0) ? [{ ledgerId: policy.creditLedger(b.labourLedger.id), credit: labour }] : []),
       ];
       const batchNumber = await this.posting.nextNumber(tx, u.companyId, 'BATCH_BLASTING', BATCH_PREFIX.BLASTING);
       const voucher = await this.posting.postVoucher(tx, {
@@ -311,6 +355,9 @@ export class ProductionService {
         entries,
         createdById: u.userId,
         allowStockLedgers: true,
+        idem,
+        warnings: policy.warnings,
+        confirmWarnings: dto.confirmWarnings,
       });
       const batch = await tx.productionBatch.create({
         data: {
@@ -351,21 +398,22 @@ export class ProductionService {
       for (const c of b.consumables) await b.book.move(c.itemId, 'out', c.qty, null, { ...meta, type: 'PRODUCTION_OUT' });
       await b.book.move(b.output.id, 'in', b.calc.finalOutputQty, b.calc.totalCost, { ...meta, type: 'PRODUCTION_IN' });
       return this.getBatchTx(tx, u.companyId, batch.id);
-    });
+    }));
   }
 
   // ---------------- read ----------------
 
-  listBatches(companyId: string, q: { type?: string; from?: string; to?: string }) {
+  async listBatches(companyId: string, q: { type?: string; from?: string; to?: string }) {
+    const where = {
+      companyId,
+      ...(q.type ? { batchType: q.type as BatchType } : {}),
+      ...(q.from || q.to ? { date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), ...(q.to ? { lte: parseDate(q.to, 'to') } : {}) } } : {}),
+    };
+    checkListSize(await this.prisma.productionBatch.count({ where }), 'batches');
     return this.prisma.productionBatch.findMany({
-      where: {
-        companyId,
-        ...(q.type ? { batchType: q.type as BatchType } : {}),
-        ...(q.from || q.to ? { date: { ...(q.from ? { gte: parseDate(q.from, 'from') } : {}), ...(q.to ? { lte: parseDate(q.to, 'to') } : {}) } } : {}),
-      },
+      where,
       include: { outputs: { include: { item: { select: { name: true } } } }, voucher: { select: { id: true, voucherNumber: true, status: true } } },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 300,
     });
   }
 

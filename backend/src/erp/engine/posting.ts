@@ -6,6 +6,8 @@ export interface EntryInput {
   credit?: DecInput;
   /** Overrides the voucher's division for this line (e.g. transport income → VEHICLE). */
   divisionId?: string;
+  /** Vehicle / machine / site the line belongs to (cost-centre P&L). */
+  costCentreId?: string;
 }
 
 export interface NormalizedEntry {
@@ -13,6 +15,7 @@ export interface NormalizedEntry {
   debit: Dec;
   credit: Dec;
   divisionId?: string;
+  costCentreId?: string;
 }
 
 /**
@@ -29,7 +32,7 @@ export function validateEntries(entries: EntryInput[]): { entries: NormalizedEnt
     if (debit.lt(0) || credit.lt(0)) throw new EngineError(`Line ${line}: amounts cannot be negative.`);
     if (debit.gt(0) && credit.gt(0)) throw new EngineError(`Line ${line}: a line is either debit or credit, not both.`);
     if (debit.eq(0) && credit.eq(0)) throw new EngineError(`Line ${line}: amount is zero.`);
-    return { ledgerId: e.ledgerId, debit, credit, divisionId: e.divisionId };
+    return { ledgerId: e.ledgerId, debit, credit, divisionId: e.divisionId, costCentreId: e.costCentreId };
   });
   const totalDr = sum(normalized.map((e) => e.debit));
   const totalCr = sum(normalized.map((e) => e.credit));
@@ -46,7 +49,7 @@ export function mergeEntries(entries: NormalizedEntry[]): NormalizedEntry[] {
   const map = new Map<string, NormalizedEntry>();
   for (const e of entries) {
     const side = e.debit.gt(0) ? 'D' : 'C';
-    const key = `${e.ledgerId}|${side}|${e.divisionId ?? ''}`;
+    const key = `${e.ledgerId}|${side}|${e.divisionId ?? ''}|${e.costCentreId ?? ''}`;
     const prev = map.get(key);
     if (prev) {
       prev.debit = prev.debit.plus(e.debit);

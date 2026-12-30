@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
 import '@/styles/globals.css';
 import { AppShell } from '@/components/layout/AppShell';
-import { ToastProvider } from '@/components/ui/Toast';
 import { ErpSessionProvider } from '@/lib/erp/session';
 import { ThemeProvider } from '@/lib/theme-provider';
 
@@ -24,9 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-background font-sans text-foreground antialiased selection:bg-primary/20 selection:text-primary">
         <ThemeProvider>
           <ErpSessionProvider>
-            <ToastProvider>
-              <AppShell>{children}</AppShell>
-            </ToastProvider>
+            <AppShell>{children}</AppShell>
           </ErpSessionProvider>
         </ThemeProvider>
       </body>

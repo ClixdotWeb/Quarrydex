@@ -20,7 +20,7 @@ interface Statement {
   lines: { date: string; voucherId: string; voucherType: string; voucherNumber: string; narration: string | null; division: string; debit: string; credit: string; balance: string }[];
 }
 
-const TYPE: Record<string, string> = { RECEIPT: 'Receipt', PAYMENT: 'Payment', CONTRA: 'Contra', SALES: 'Sale', PURCHASE: 'Purchase', JOURNAL: 'Journal', PRODUCTION: 'Production' };
+const TYPE: Record<string, string> = { RECEIPT: 'Receipt', PAYMENT: 'Payment', CONTRA: 'Contra', SALES: 'Sale', PURCHASE: 'Purchase', JOURNAL: 'Journal', PRODUCTION: 'Production', CREDIT_NOTE: 'Credit note', DEBIT_NOTE: 'Debit note', STOCK_ADJUSTMENT: 'Stock adj.', YEAR_CLOSE: 'Year close' };
 
 export default function CashBookPage() {
   return (

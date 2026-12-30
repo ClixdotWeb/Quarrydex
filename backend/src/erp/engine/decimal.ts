@@ -47,3 +47,38 @@ export function allocate(total: Dec, weights: Dec[], round: (v: DecInput) => Dec
   });
   return parts;
 }
+
+/** Posting into a locked period or a closed financial year → HTTP 423. */
+export class PeriodLockedError extends EngineError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PeriodLockedError';
+  }
+}
+
+/** Business warnings the user must confirm (resend with confirmWarnings: true) → HTTP 409 { warnings }. */
+export class WarningsError extends EngineError {
+  constructor(public readonly warnings: string[]) {
+    super(`Please confirm: ${warnings.join(' ')}`);
+    this.name = 'WarningsError';
+  }
+}
+
+/** The same Idempotency-Key was sent with a different request body → HTTP 409. */
+export class IdempotencyConflictError extends EngineError {
+  constructor() {
+    super('This Idempotency-Key was already used for a different entry. Reload the form and try again.');
+    this.name = 'IdempotencyConflictError';
+  }
+}
+
+/**
+ * Lists and registers return every row of the chosen period, never a silent first-N slice (QD-003 / QD-004).
+ * Above this many rows the user is asked to choose a shorter period instead.
+ */
+export const MAX_LIST_ROWS = 5000;
+export function checkListSize(count: number, what = 'entries') {
+  if (count > MAX_LIST_ROWS) {
+    throw new EngineError(`${count} ${what} in this period: more than ${MAX_LIST_ROWS} can be shown at once. Choose a shorter period.`);
+  }
+}

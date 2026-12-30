@@ -9,8 +9,10 @@ there is no demo data or demo mode. Everyone logs in; what they see depends on t
 
 Start everything from the project root with `npm run dev` (backend :4000, frontend :3000) after the local database is running.
 
-The earlier demo screens (members, weighbridge, old sale/purchase bills, demo reports) were removed on 2026-12-19;
-they are kept outside the project in `C:\Clixdot\Projects\querrydex-removed-demo` in case anything is needed later.
+The original QuarryDex screens (Members, Parties, Sale Bill, Purchase Bill, Cash, Accounts, Activities…) show real data
+from the same database; the weighbridge / dispatch demo was removed (kept in `C:\Clixdot\Projects\querrydex-removed-demo`).
+
+Full technical documentation: `docs/SYSTEM_GUIDE/`. Latest audit and its fixes: `docs/QUARRYDEX_COMPLETE_AUDIT/`.
 
 ---
 
@@ -29,6 +31,7 @@ npm run seed:erp                   # Bita + Kohinoor, divisions, chart of accoun
 # 3. Tests
 npm run test:erp-engine            # costing / posting maths (no DB needed)
 node test-erp-e2e.js               # full API flow against a running backend (local DB only)
+npm run test:erp-accounting        # accounting system + audit-fix regressions (local DB only)
 # in frontend/, with backend + frontend running:
 npm run test:erp-ui                # browser walkthrough in installed Edge (headless)
 ```
@@ -61,6 +64,9 @@ Seeded logins (password = `ERP_SEED_PASSWORD`): `superadmin`, `bita.manager` (Vi
 | Vouchers | `POST /erp/vouchers` (Payment/Receipt/Journal/Contra), `POST /erp/purchases`, `POST /erp/sales-invoices`, `GET /erp/vouchers[/:id]`, `GET /erp/sales-invoices/:id[?internal=true]` |
 | Production | `GET /erp/production/config`, `POST /erp/production/processing[/preview]` (washing / plant), `POST /erp/production/blasting[/preview]`, `GET /erp/production/batches[/:id]` |
 | Reports | `GET /erp/reports/trial-balance`, `/balance-sheet`, `/division-pl`, `/ledger/:id`, `/yield`, `/stock-summary` (`?consolidated=true` for super admin) |
+| Accounting | `POST /erp/credit-notes`, `/debit-notes`, `/stock-adjustments`; `GET /erp/bills/open`, `/reports/outstanding`, `/reports/cash-flow`, `/reports/gst`, `/reports/cost-centres`, `/reports/production-cost`, `/reports/books-health`, `/audit`; `GET/PATCH /erp/accounting/settings`; `/erp/financial-years` (+ `/:id/close`, `/:id/reopen`); `/erp/ledger-groups`, `/erp/cost-centres`, `/erp/bank-reco` |
+
+The browser session is an httpOnly cookie (`qd_session`); scripts and API clients can still send `Authorization: Bearer <accessToken>` from the login response. Full list: `docs/SYSTEM_GUIDE/API_REFERENCE.md`.
 
 ---
 

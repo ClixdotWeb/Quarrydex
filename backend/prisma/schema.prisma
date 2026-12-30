@@ -129,6 +129,10 @@ model Company {
   logoUrl            String?
   businessType       CompanyBusinessType?
   productionDefaults Json? // ERP: default wastage %, output splits, blasting per-hole hints
+  // ERP accounting policies (warnings, production cost mode, GST). Unset keys = today's behaviour.
+  accountingSettings Json?
+  // No voucher may be posted, edited or cancelled on or before this date (period lock).
+  lockedUpTo         DateTime?            @db.Date
   status             EntityStatus         @default(ACTIVE)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -142,6 +146,13 @@ model Company {
   voucherEntries     VoucherEntry[]
   salesInvoices      SalesInvoice[]
   members            ErpMember[]
+  financialYears     FinancialYear[]
+  ledgerGroupNodes   LedgerGroupNode[]
+  billRefs           BillRef[]
+  billAllocations    BillAllocation[]
+  costCentres        CostCentre[]
+  returnNotes        ReturnNote[]
+  voucherTaxLines    VoucherTaxLine[]
   branches           Branch[]
   users              User[]
   materials          Material[]
@@ -1053,6 +1064,10 @@ enum VoucherType {
   JOURNAL
   CONTRA
   PRODUCTION
+  CREDIT_NOTE
+  DEBIT_NOTE
+  STOCK_ADJUSTMENT
+  YEAR_CLOSE
 }
 
 enum VoucherStatus {
@@ -1066,6 +1081,10 @@ enum ItemMovementType {
   PRODUCTION_IN
   PRODUCTION_OUT
   SALE
+  SALES_RETURN
+  PURCHASE_RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
 }
 
 model Division {
@@ -1098,15 +1117,34 @@ model Ledger {
   // Signed: positive = Debit, negative = Credit.
   openingBalance  Decimal       @default(0) @db.Decimal(14, 2)
   isActive        Boolean       @default(true)
+  // Tally-style sub-group (Sundry Debtors, Bank Accounts, Duties & Taxes...). `group` stays the primary.
+  groupId         String?
+  // Party details
+  gstin           String?
+  stateCode       String? // 2-digit GST state code, e.g. 32 = Kerala
+  address         String?
+  phone           String?
+  creditDays      Int?
+  // Bill-by-bill outstanding (customers / suppliers)
+  billWise        Boolean       @default(false)
+  // Bank details
+  bankName        String?
+  bankAccountNo   String?
+  ifsc            String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  entries       VoucherEntry[]
-  stockItems    Item[]
-  salesInvoices SalesInvoice[]
-  batchCosts    ProductionBatchCost[]
-  member        ErpMember?
+  company         Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  groupNode       LedgerGroupNode?      @relation(fields: [groupId], references: [id])
+  billRefs        BillRef[]
+  billAllocations BillAllocation[]
+  returnNotes     ReturnNote[]
+  taxLines        VoucherTaxLine[]
+  entries         VoucherEntry[]
+  stockItems      Item[]
+  salesInvoices   SalesInvoice[]
+  batchCosts      ProductionBatchCost[]
+  member          ErpMember?
 
   @@unique([companyId, name])
   @@unique([companyId, systemKey])
@@ -1129,6 +1167,8 @@ model Item {
   // Second buying unit, e.g. Podi kept in CFT but often bought by the Load: 1 altUnit = altFactor units.
   altUnit       String?
   altFactor     Decimal?     @db.Decimal(14, 4)
+  hsnCode       String?
+  gstRate       Decimal?     @db.Decimal(5, 2) // total GST % (CGST+SGST or IGST)
   isActive      Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -1139,6 +1179,7 @@ model Item {
   batchInputs  ProductionBatchInput[]
   batchOutputs ProductionBatchOutput[]
   invoiceItems SalesInvoiceItem[]
+  noteItems    ReturnNoteItem[]
 
   @@unique([companyId, code])
   @@unique([companyId, name])
@@ -1257,31 +1298,44 @@ model ProductionBatchCost {
 }
 
 model Voucher {
-  id            String        @id @default(uuid())
-  companyId     String
-  divisionId    String
-  voucherType   VoucherType
-  voucherNumber String
-  date          DateTime      @db.Date
-  referenceNo   String?
-  narration     String?
-  totalAmount   Decimal       @db.Decimal(14, 2) // sum of debits (= sum of credits)
-  status        VoucherStatus @default(POSTED)
-  cancelledAt   DateTime?
-  cancelledById String?
-  cancelReason  String?
-  createdById   String?
-  createdAt     DateTime      @default(now())
+  id              String        @id @default(uuid())
+  companyId       String
+  divisionId      String
+  voucherType     VoucherType
+  voucherNumber   String
+  date            DateTime      @db.Date
+  referenceNo     String?
+  narration       String?
+  totalAmount     Decimal       @db.Decimal(14, 2) // sum of debits (= sum of credits)
+  status          VoucherStatus @default(POSTED)
+  cancelledAt     DateTime?
+  cancelledById   String?
+  cancelReason    String?
+  createdById     String?
+  // Same key from the client = same voucher (double-click / retry safe). requestHash detects key reuse.
+  idempotencyKey  String?
+  requestHash     String?
+  financialYearId String?
+  instrumentNo    String? // cheque / UTR number
+  instrumentDate  DateTime?     @db.Date
+  createdAt       DateTime      @default(now())
 
-  company      Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  division     Division         @relation(fields: [divisionId], references: [id])
-  createdBy    User?            @relation("VoucherCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  entries      VoucherEntry[]
-  movements    ItemMovement[]
-  batch        ProductionBatch?
-  salesInvoice SalesInvoice?
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  division        Division         @relation(fields: [divisionId], references: [id])
+  createdBy       User?            @relation("VoucherCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  financialYear   FinancialYear?   @relation(fields: [financialYearId], references: [id])
+  entries         VoucherEntry[]
+  movements       ItemMovement[]
+  batch           ProductionBatch?
+  salesInvoice    SalesInvoice?
+  returnNote      ReturnNote?
+  purchaseReturns ReturnNote[]     @relation("PurchaseReturns")
+  billRefs        BillRef[]
+  allocations     BillAllocation[]
+  taxLines        VoucherTaxLine[]
 
   @@unique([companyId, voucherType, voucherNumber])
+  @@unique([companyId, idempotencyKey])
   @@index([companyId, date])
   @@map("vouchers")
 }
@@ -1289,24 +1343,29 @@ model Voucher {
 // companyId / date / divisionId are copied from the voucher (entry-level divisionId may differ,
 // e.g. transport income on a sales voucher is tagged VEHICLE) so reports aggregate on one table.
 model VoucherEntry {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   voucherId    String
   companyId    String
   divisionId   String
-  date         DateTime @db.Date
+  date         DateTime  @db.Date
   ledgerId     String
-  debitAmount  Decimal  @default(0) @db.Decimal(14, 2)
-  creditAmount Decimal  @default(0) @db.Decimal(14, 2)
+  debitAmount  Decimal   @default(0) @db.Decimal(14, 2)
+  creditAmount Decimal   @default(0) @db.Decimal(14, 2)
   lineNo       Int
+  costCentreId String?
+  // Bank reconciliation: date the bank actually cleared this line (cash/bank ledgers only).
+  bankDate     DateTime? @db.Date
 
-  voucher  Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  division Division @relation(fields: [divisionId], references: [id])
-  ledger   Ledger   @relation(fields: [ledgerId], references: [id])
+  voucher    Voucher     @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  division   Division    @relation(fields: [divisionId], references: [id])
+  ledger     Ledger      @relation(fields: [ledgerId], references: [id])
+  costCentre CostCentre? @relation(fields: [costCentreId], references: [id])
 
   @@index([companyId, ledgerId, date])
   @@index([companyId, divisionId, date])
   @@index([voucherId])
+  @@index([companyId, costCentreId])
   @@map("voucher_entries")
 }
 
@@ -1317,7 +1376,8 @@ model SalesInvoice {
   date             DateTime @db.Date
   customerLedgerId String
   vehicleNo        String?
-  totalAmount      Decimal  @db.Decimal(14, 2)
+  totalAmount      Decimal  @db.Decimal(14, 2) // amount the customer pays (incl. tax)
+  taxAmount        Decimal  @default(0) @db.Decimal(14, 2)
   voucherId        String   @unique
   createdAt        DateTime @default(now())
 
@@ -1325,6 +1385,7 @@ model SalesInvoice {
   customerLedger Ledger             @relation(fields: [customerLedgerId], references: [id])
   voucher        Voucher            @relation(fields: [voucherId], references: [id])
   items          SalesInvoiceItem[]
+  returnNotes    ReturnNote[]
 
   @@unique([companyId, invoiceNumber])
   @@index([companyId, date])
@@ -1342,6 +1403,8 @@ model SalesInvoiceItem {
   billedRate    Decimal @db.Decimal(14, 2)
   lineTotal     Decimal @db.Decimal(14, 2)
   costValue     Decimal @db.Decimal(14, 2) // COGS at weighted average
+  taxRate       Decimal @default(0) @db.Decimal(5, 2)
+  taxAmount     Decimal @default(0) @db.Decimal(14, 2)
 
   invoice SalesInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   item    Item         @relation(fields: [itemId], references: [id])
@@ -1373,10 +1436,232 @@ model ErpMember {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  ledger  Ledger? @relation(fields: [ledgerId], references: [id])
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ledger     Ledger?     @relation(fields: [ledgerId], references: [id])
+  costCentre CostCentre?
 
   @@unique([companyId, kind, name])
   @@index([companyId, kind])
   @@map("erp_members")
+}
+
+// ========================================================
+// ERP ACCOUNTING (24 Dec 2026): financial years, groups, bill-wise, GST, returns, cost centres
+// ========================================================
+
+enum FinancialYearStatus {
+  OPEN
+  CLOSED
+}
+
+model FinancialYear {
+  id             String              @id @default(uuid())
+  companyId      String
+  name           String // "2026-27"
+  startDate      DateTime            @db.Date
+  endDate        DateTime            @db.Date
+  status         FinancialYearStatus @default(OPEN)
+  closedAt       DateTime?
+  closedById     String?
+  closeVoucherId String?             @unique
+  createdAt      DateTime            @default(now())
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vouchers Voucher[]
+
+  @@unique([companyId, name])
+  @@index([companyId, startDate])
+  @@map("financial_years")
+}
+
+// Tally-style group tree. Each node belongs to one primary group (the LedgerGroup enum), which
+// stays the single source of truth for Balance Sheet / P&L sides.
+model LedgerGroupNode {
+  id        String      @id @default(uuid())
+  companyId String
+  name      String
+  primary   LedgerGroup
+  parentId  String?
+  systemKey String? // SUNDRY_DEBTORS, BANK_ACCOUNTS, DUTIES_TAXES ...
+  isSystem  Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  company  Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent   LedgerGroupNode?  @relation("GroupTree", fields: [parentId], references: [id])
+  children LedgerGroupNode[] @relation("GroupTree")
+  ledgers  Ledger[]
+
+  @@unique([companyId, name])
+  @@unique([companyId, systemKey])
+  @@map("ledger_groups")
+}
+
+enum BillRefType {
+  OPENING
+  NEW_REF
+}
+
+enum BillSide {
+  DR // receivable: the party owes us (sales invoice, customer opening debit)
+  CR // payable: we owe the party (purchase bill, supplier opening credit)
+}
+
+// One open bill on a party ledger. Outstanding = amount - posted allocations.
+model BillRef {
+  id        String      @id @default(uuid())
+  companyId String
+  ledgerId  String
+  voucherId String? // null for OPENING
+  refType   BillRefType
+  refNo     String
+  date      DateTime    @db.Date
+  dueDate   DateTime?   @db.Date
+  side      BillSide
+  amount    Decimal     @db.Decimal(14, 2)
+  createdAt DateTime    @default(now())
+
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ledger      Ledger           @relation(fields: [ledgerId], references: [id])
+  voucher     Voucher?         @relation(fields: [voucherId], references: [id])
+  allocations BillAllocation[]
+
+  @@index([companyId, ledgerId])
+  @@index([voucherId])
+  @@map("bill_refs")
+}
+
+// Part of a receipt / payment / journal / note that settles a bill.
+model BillAllocation {
+  id        String   @id @default(uuid())
+  companyId String
+  billRefId String
+  voucherId String
+  ledgerId  String
+  amount    Decimal  @db.Decimal(14, 2)
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  billRef BillRef @relation(fields: [billRefId], references: [id])
+  voucher Voucher @relation(fields: [voucherId], references: [id])
+  ledger  Ledger  @relation(fields: [ledgerId], references: [id])
+
+  @@index([billRefId])
+  @@index([voucherId])
+  @@map("bill_allocations")
+}
+
+enum CostCentreKind {
+  VEHICLE
+  MACHINE
+  SITE
+  OTHER
+}
+
+model CostCentre {
+  id        String         @id @default(uuid())
+  companyId String
+  name      String
+  kind      CostCentreKind
+  memberId  String?        @unique
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  member  ErpMember?     @relation(fields: [memberId], references: [id])
+  entries VoucherEntry[]
+
+  @@unique([companyId, name])
+  @@map("cost_centres")
+}
+
+enum TaxKind {
+  CGST
+  SGST
+  IGST
+}
+
+enum TaxDirection {
+  OUTPUT // on sales (liability)
+  INPUT // on purchases (input tax credit, asset)
+}
+
+model VoucherTaxLine {
+  id        String       @id @default(uuid())
+  companyId String
+  voucherId String
+  ledgerId  String
+  kind      TaxKind
+  direction TaxDirection
+  rate      Decimal      @db.Decimal(5, 2)
+  taxable   Decimal      @db.Decimal(14, 2)
+  amount    Decimal      @db.Decimal(14, 2) // positive; returns are stored with sign -1 via `sign`
+  sign      Int          @default(1)
+  hsnCode   String?
+  createdAt DateTime     @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  voucher Voucher @relation(fields: [voucherId], references: [id])
+  ledger  Ledger  @relation(fields: [ledgerId], references: [id])
+
+  @@index([companyId, direction])
+  @@index([voucherId])
+  @@map("voucher_tax_lines")
+}
+
+enum ReturnNoteKind {
+  CREDIT // sales return / allowance to a customer
+  DEBIT // purchase return / claim on a supplier
+}
+
+model ReturnNote {
+  id                String         @id @default(uuid())
+  companyId         String
+  kind              ReturnNoteKind
+  noteNumber        String
+  date              DateTime       @db.Date
+  partyLedgerId     String
+  againstRef        String? // original invoice / bill number
+  // Credit note: the sales invoice the goods came back from. Debit note: the purchase voucher they go back to.
+  // Used to stop the same goods being returned twice (sold/bought − already returned).
+  againstInvoiceId  String?
+  againstPurchaseId String?
+  withGoods         Boolean        @default(true)
+  reason            String?
+  taxableAmount     Decimal        @db.Decimal(14, 2)
+  taxAmount         Decimal        @default(0) @db.Decimal(14, 2)
+  totalAmount       Decimal        @db.Decimal(14, 2)
+  voucherId         String         @unique
+  createdAt         DateTime       @default(now())
+
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  partyLedger     Ledger           @relation(fields: [partyLedgerId], references: [id])
+  voucher         Voucher          @relation(fields: [voucherId], references: [id])
+  againstInvoice  SalesInvoice?    @relation(fields: [againstInvoiceId], references: [id])
+  againstPurchase Voucher?         @relation("PurchaseReturns", fields: [againstPurchaseId], references: [id])
+  items           ReturnNoteItem[]
+
+  @@unique([companyId, kind, noteNumber])
+  @@index([companyId, date])
+  @@index([againstInvoiceId])
+  @@index([againstPurchaseId])
+  @@map("return_notes")
+}
+
+model ReturnNoteItem {
+  id        String  @id @default(uuid())
+  noteId    String
+  itemId    String
+  qty       Decimal @db.Decimal(14, 3)
+  rate      Decimal @db.Decimal(14, 4)
+  amount    Decimal @db.Decimal(14, 2)
+  costValue Decimal @default(0) @db.Decimal(14, 2) // stock value moved
+  taxRate   Decimal @default(0) @db.Decimal(5, 2)
+  taxAmount Decimal @default(0) @db.Decimal(14, 2)
+
+  note ReturnNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  item Item       @relation(fields: [itemId], references: [id])
+
+  @@index([noteId])
+  @@map("return_note_items")
 }

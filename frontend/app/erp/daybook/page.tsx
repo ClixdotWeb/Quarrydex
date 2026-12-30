@@ -17,6 +17,10 @@ const TYPE_TONE: Record<string, 'green' | 'red' | 'amber' | 'blue' | 'neutral'> 
   JOURNAL: 'neutral',
   CONTRA: 'neutral',
   PRODUCTION: 'amber',
+  CREDIT_NOTE: 'blue',
+  DEBIT_NOTE: 'blue',
+  STOCK_ADJUSTMENT: 'amber',
+  YEAR_CLOSE: 'neutral',
 };
 
 export default function DayBookPage() {

@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DivisionCode, Item, ItemMovementType, LedgerNature, Prisma, VoucherType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { stockInward, stockOutward } from '../engine/costing';
-import { Dec, DecInput, EngineError, d } from '../engine/decimal';
+import { Dec, DecInput, EngineError, IdempotencyConflictError, PeriodLockedError, WarningsError, d, money } from '../engine/decimal';
+import { AccountingSettings, readSettings } from './accounting-settings';
 import { EntryInput, mergeEntries, validateEntries } from '../engine/posting';
 
 export type Tx = Prisma.TransactionClient;
@@ -15,7 +17,26 @@ const VOUCHER_PREFIX: Record<VoucherType, string> = {
   JOURNAL: 'JV-',
   CONTRA: 'CON-',
   PRODUCTION: 'PRD-',
+  CREDIT_NOTE: 'CN-',
+  DEBIT_NOTE: 'DN-',
+  STOCK_ADJUSTMENT: 'ADJ-',
+  YEAR_CLOSE: 'YC-',
 };
+
+/** Client-supplied Idempotency-Key + a hash of the request body. */
+export interface Idem {
+  key: string;
+  hash: string;
+}
+
+export function makeIdem(key: string | undefined, body: unknown): Idem | undefined {
+  const k = key?.trim();
+  if (!k) return undefined;
+  if (k.length > 100) throw new EngineError('Idempotency-Key is too long (max 100 characters).');
+  return { key: k, hash: createHash('sha256').update(JSON.stringify(body ?? {})).digest('hex') };
+}
+
+const isoDate = (dt: Date) => dt.toISOString().slice(0, 10);
 
 /** Business day in the plant's timezone (IST by default), not UTC: entries before 05:30 IST belong to today. */
 export function businessToday(): string {
@@ -56,6 +77,15 @@ export interface PostVoucherArgs {
    * invoice total, not invoice + cost-of-goods lines.
    */
   displayAmount?: Dec;
+  idem?: Idem;
+  instrumentNo?: string;
+  instrumentDate?: Date;
+  /** Business warnings found by the caller (duplicate bill, production cost not booked...). */
+  warnings?: string[];
+  /** The user has seen the warnings and wants to save anyway. */
+  confirmWarnings?: boolean;
+  /** Year-end close only: may post on a locked date. */
+  systemPosting?: boolean;
 }
 
 /** Mutable per-transaction stock state, so an item used twice in one voucher stays consistent. */
@@ -67,10 +97,11 @@ export class StockBook {
   ) {}
 
   /** Locks the item rows (SELECT ... FOR UPDATE) so concurrent vouchers cannot oversell or corrupt averages. */
-  async load(itemIds: string[]) {
+  async load(itemIds: string[], opts: { lock?: boolean } = {}) {
     const ids = [...new Set(itemIds)].filter((id) => !this.state.has(id));
     if (!ids.length) return;
-    await this.tx.$queryRaw`SELECT id FROM items WHERE id IN (${Prisma.join(ids)}) AND "companyId" = ${this.companyId} FOR UPDATE`;
+    // Previews read without locking (QD-032); anything that posts locks the rows.
+    if (opts.lock !== false) await this.tx.$queryRaw`SELECT id FROM items WHERE id IN (${Prisma.join(ids)}) AND "companyId" = ${this.companyId} FOR UPDATE`;
     const items = await this.tx.item.findMany({ where: { id: { in: ids }, companyId: this.companyId } });
     if (items.length !== ids.length) throw new EngineError('One or more items do not exist in this company.');
     for (const it of items) {
@@ -181,13 +212,128 @@ export class PostingService {
     return l;
   }
 
-  async ledgers(tx: Tx, companyId: string, ids: string[]) {
+  async ledgers(tx: Tx, companyId: string, ids: string[], allowInactive = false) {
     const unique = [...new Set(ids)];
     const rows = await tx.ledger.findMany({ where: { id: { in: unique }, companyId } });
     if (rows.length !== unique.length) throw new EngineError('One or more ledgers do not exist in this company.');
-    const inactive = rows.find((l) => !l.isActive);
+    const inactive = allowInactive ? undefined : rows.find((l) => !l.isActive);
     if (inactive) throw new EngineError(`Ledger ${inactive.name} is inactive.`);
     return new Map(rows.map((l) => [l.id, l]));
+  }
+
+  async settings(tx: Tx, companyId: string): Promise<AccountingSettings> {
+    const c = await tx.company.findUnique({ where: { id: companyId }, select: { accountingSettings: true } });
+    return readSettings(c?.accountingSettings);
+  }
+
+  /**
+   * Period rules for a voucher date: never on/before the company's lock date, never inside a CLOSED
+   * financial year, and (once any financial year exists) always inside one. Returns the year id.
+   */
+  async guardDate(tx: Tx, companyId: string, date: Date, opts: { cancel?: boolean; systemPosting?: boolean } = {}): Promise<string | null> {
+    const c = await tx.company.findUnique({ where: { id: companyId }, select: { lockedUpTo: true } });
+    const day = isoDate(date);
+    if (!opts.systemPosting && c?.lockedUpTo && date.getTime() <= c.lockedUpTo.getTime()) {
+      throw new PeriodLockedError(`Books are locked up to ${isoDate(c.lockedUpTo)}; ${day} cannot be ${opts.cancel ? 'changed' : 'posted'}.`);
+    }
+    const fy = await tx.financialYear.findFirst({ where: { companyId, startDate: { lte: date }, endDate: { gte: date } } });
+    if (fy) {
+      if (fy.status === 'CLOSED' && !opts.systemPosting) throw new PeriodLockedError(`Financial year ${fy.name} is closed; ${day} cannot be ${opts.cancel ? 'changed' : 'posted'}.`);
+      return fy.id;
+    }
+    if (!opts.cancel && (await tx.financialYear.count({ where: { companyId } }))) {
+      throw new EngineError(`No financial year covers ${day}. Create it in Accounts → Financial years first.`);
+    }
+    return null;
+  }
+
+  /** Audit trail row (who / when / what, before → after). */
+  async audit(
+    tx: Tx | PrismaService,
+    a: { companyId: string; userId?: string | null; action: string; module: string; recordId?: string | null; oldValue?: unknown; newValue?: unknown },
+  ) {
+    const str = (v: unknown) => (v === undefined || v === null ? null : typeof v === 'string' ? v : JSON.stringify(v));
+    await tx.auditLog.create({
+      data: {
+        companyId: a.companyId,
+        userId: a.userId ?? null,
+        action: a.action,
+        module: a.module,
+        recordId: a.recordId ?? null,
+        oldValue: str(a.oldValue),
+        newValue: str(a.newValue),
+      },
+    });
+  }
+
+  /**
+   * Idempotent create: the same key returns the voucher already saved (double click, network retry);
+   * the same key with a different body is refused. `load` turns a voucher id into the response.
+   */
+  async idempotent<T>(companyId: string, idem: Idem | undefined, load: (voucherId: string) => Promise<T>, create: () => Promise<T>): Promise<T> {
+    if (!idem) return create();
+    const replay = async () => {
+      const prior = await this.prisma.voucher.findUnique({ where: { companyId_idempotencyKey: { companyId, idempotencyKey: idem.key } } });
+      if (!prior) return null;
+      if (prior.requestHash !== idem.hash) throw new IdempotencyConflictError();
+      return load(prior.id);
+    };
+    const first = await replay();
+    if (first !== null) return first;
+    try {
+      return await create();
+    } catch (e: any) {
+      const target = String(e?.meta?.target ?? '');
+      if (e?.code === 'P2002' && target.includes('idempotencyKey')) {
+        const again = await replay();
+        if (again !== null) return again;
+      }
+      throw e;
+    }
+  }
+
+  /** Signed (Dr +) balance of ledgers over all posted vouchers, including the books-beginning opening. */
+  async currentBalances(tx: Tx, companyId: string, ledgerIds: string[]): Promise<Map<string, Dec>> {
+    if (!ledgerIds.length) return new Map();
+    const rows = await tx.$queryRaw<{ id: string; bal: any }[]>`
+      SELECT l.id, l."openingBalance" + COALESCE(SUM(e."debitAmount" - e."creditAmount"), 0) AS bal
+      FROM ledgers l
+      LEFT JOIN voucher_entries e ON e."ledgerId" = l.id
+        AND EXISTS (SELECT 1 FROM vouchers v WHERE v.id = e."voucherId" AND v.status = 'POSTED')
+      WHERE l."companyId" = ${companyId} AND l.id IN (${Prisma.join(ledgerIds)})
+      GROUP BY l.id`;
+    return new Map(rows.map((r) => [r.id, d(r.bal)]));
+  }
+
+  /**
+   * For each ledger: the lowest closing balance on the given day or any later day (posted vouchers only).
+   * Adding a new entry dated `day` changes every one of those balances by the same amount.
+   */
+  async lowestBalanceFrom(tx: Tx, companyId: string, ledgerIds: string[], day: string): Promise<Map<string, Dec>> {
+    if (!ledgerIds.length) return new Map();
+    const base = await tx.$queryRaw<{ id: string; bal: any }[]>`
+      SELECT l.id, l."openingBalance" + COALESCE(SUM(e."debitAmount" - e."creditAmount"), 0) AS bal
+      FROM ledgers l
+      LEFT JOIN voucher_entries e ON e."ledgerId" = l.id AND e.date <= ${day}::date
+        AND EXISTS (SELECT 1 FROM vouchers v WHERE v.id = e."voucherId" AND v.status = 'POSTED')
+      WHERE l."companyId" = ${companyId} AND l.id IN (${Prisma.join(ledgerIds)})
+      GROUP BY l.id`;
+    const later = await tx.$queryRaw<{ id: string; date: Date; net: any }[]>`
+      SELECT e."ledgerId" AS id, e.date, SUM(e."debitAmount" - e."creditAmount") AS net
+      FROM voucher_entries e JOIN vouchers v ON v.id = e."voucherId" AND v.status = 'POSTED'
+      WHERE e."companyId" = ${companyId} AND e."ledgerId" IN (${Prisma.join(ledgerIds)}) AND e.date > ${day}::date
+      GROUP BY e."ledgerId", e.date ORDER BY e.date`;
+    const out = new Map<string, Dec>();
+    for (const r of base) {
+      let run = d(r.bal);
+      let low = run;
+      for (const x of later.filter((y) => y.id === r.id)) {
+        run = run.plus(d(x.net));
+        if (run.lt(low)) low = run;
+      }
+      out.set(r.id, low);
+    }
+    return out;
   }
 
   /**
@@ -197,9 +343,19 @@ export class PostingService {
    */
   async cancelVoucher(tx: Tx, companyId: string, voucherId: string, userId: string, reason: string) {
     const v = await tx.voucher.findFirst({ where: { id: voucherId, companyId }, include: { movements: true } });
-    if (!v) throw new EngineError('Voucher not found.');
+    if (!v) throw new NotFoundException('Voucher not found.');
     if (v.status === 'CANCELLED') throw new EngineError(`${v.voucherNumber} is already cancelled.`);
     if (!reason?.trim()) throw new EngineError('A reason is required to cancel a voucher.');
+    if (v.voucherType === 'YEAR_CLOSE') throw new EngineError('A year-end closing entry is removed by reopening the financial year (Accounts → Financial years).');
+    await this.guardDate(tx, companyId, v.date, { cancel: true });
+    // Bills raised by this voucher that other posted vouchers have already settled.
+    const settled = await tx.billAllocation.findFirst({
+      where: { billRef: { voucherId: v.id }, voucherId: { not: v.id }, voucher: { status: 'POSTED' } },
+      include: { voucher: { select: { voucherNumber: true } }, billRef: { select: { refNo: true } } },
+    });
+    if (settled) {
+      throw new EngineError(`Bill ${settled.billRef.refNo} is already settled by ${settled.voucher.voucherNumber}. Cancel that first.`);
+    }
 
     if (v.movements.length) {
       const itemIds = [...new Set(v.movements.map((m) => m.itemId))];
@@ -236,16 +392,40 @@ export class PostingService {
         });
       }
     }
-    return tx.voucher.update({
+    const out = await tx.voucher.update({
       where: { id: v.id },
       data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: userId, cancelReason: reason.trim() },
     });
+    await this.audit(tx, {
+      companyId,
+      userId,
+      action: 'CANCEL',
+      module: 'VOUCHER',
+      recordId: v.id,
+      oldValue: { voucherNumber: v.voucherNumber, status: 'POSTED', totalAmount: v.totalAmount },
+      newValue: { status: 'CANCELLED', reason: reason.trim() },
+    });
+    return out;
   }
 
   async postVoucher(tx: Tx, a: PostVoucherArgs) {
     const { entries, total } = validateEntries(a.entries);
+    const financialYearId = await this.guardDate(tx, a.companyId, a.date, { systemPosting: a.systemPosting });
+    const ledgerMap = await this.ledgers(tx, a.companyId, entries.map((e) => e.ledgerId), a.systemPosting);
+    // Cost centres: explicit ones must belong to this company; a vehicle's / machine's own ledger tags itself.
+    const ccIds = [...new Set(entries.map((e) => e.costCentreId).filter(Boolean) as string[])];
+    if (ccIds.length) {
+      const n = await tx.costCentre.count({ where: { id: { in: ccIds }, companyId: a.companyId, isActive: true } });
+      if (n !== ccIds.length) throw new EngineError('A cost centre does not exist in this company or is inactive.');
+    }
+    const memberCc = await tx.costCentre.findMany({
+      where: { companyId: a.companyId, isActive: true, member: { ledgerId: { in: [...ledgerMap.keys()] } } },
+      select: { id: true, member: { select: { ledgerId: true } } },
+    });
+    for (const e of entries) {
+      if (!e.costCentreId) e.costCentreId = memberCc.find((c) => c.member?.ledgerId === e.ledgerId)?.id;
+    }
     const merged = mergeEntries(entries);
-    const ledgerMap = await this.ledgers(tx, a.companyId, merged.map((e) => e.ledgerId));
     if (!a.allowStockLedgers) {
       const stock = merged.map((e) => ledgerMap.get(e.ledgerId)!).find((l) => l.nature === LedgerNature.STOCK);
       if (stock) {
@@ -267,9 +447,31 @@ export class PostingService {
       if (n !== divIds.length) throw new EngineError('An entry uses a division from another company.');
     }
 
+    // Warnings: caller's + negative cash / bank (policy switch).
+    const warnings = [...(a.warnings ?? [])];
+    const settings = await this.settings(tx, a.companyId);
+    if (settings.warnings.negativeCash) {
+      const cashLines = merged.filter((e) => ['CASH', 'BANK'].includes(ledgerMap.get(e.ledgerId)!.nature) && e.credit.gt(0));
+      if (cashLines.length) {
+        // Lowest balance from the voucher's date onwards (a backdated payment can overdraw an earlier day) (QD-018).
+        const low = await this.lowestBalanceFrom(tx, a.companyId, [...new Set(cashLines.map((e) => e.ledgerId))], isoDate(a.date));
+        for (const [id, b] of low) {
+          const net = merged.filter((e) => e.ledgerId === id).reduce((acc, e) => acc.plus(e.debit).minus(e.credit), d(0));
+          const after = b.plus(net);
+          if (after.lt(0)) warnings.push(`${ledgerMap.get(id)!.name} will go negative (${money(after).toFixed(2)}).`);
+        }
+      }
+    }
+    if (warnings.length && !a.confirmWarnings) throw new WarningsError(warnings);
+
     const voucherNumber = await this.nextNumber(tx, a.companyId, `V_${a.voucherType}`, VOUCHER_PREFIX[a.voucherType]);
-    return tx.voucher.create({
+    const created = await tx.voucher.create({
       data: {
+        idempotencyKey: a.idem?.key,
+        requestHash: a.idem?.hash,
+        financialYearId,
+        instrumentNo: a.instrumentNo,
+        instrumentDate: a.instrumentDate,
         companyId: a.companyId,
         divisionId: a.divisionId,
         voucherType: a.voucherType,
@@ -288,10 +490,20 @@ export class PostingService {
             debitAmount: e.debit,
             creditAmount: e.credit,
             lineNo: i + 1,
+            costCentreId: e.costCentreId,
           })),
         },
       },
       include: { entries: { orderBy: { lineNo: 'asc' } } },
     });
+    await this.audit(tx, {
+      companyId: a.companyId,
+      userId: a.createdById,
+      action: 'CREATE',
+      module: 'VOUCHER',
+      recordId: created.id,
+      newValue: { voucherNumber, voucherType: a.voucherType, date: isoDate(a.date), totalAmount: created.totalAmount, warningsConfirmed: warnings.length ? warnings : undefined },
+    });
+    return created;
   }
 }

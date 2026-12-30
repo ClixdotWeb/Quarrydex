@@ -15,6 +15,16 @@ export interface Ledger {
   systemKey: string | null;
   openingBalance: string;
   isActive: boolean;
+  groupId?: string | null;
+  billWise?: boolean;
+  gstin?: string | null;
+  stateCode?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  creditDays?: number | null;
+  bankName?: string | null;
+  bankAccountNo?: string | null;
+  ifsc?: string | null;
 }
 
 export interface Item {
@@ -32,6 +42,8 @@ export interface Item {
   /** Second buying unit (e.g. Load for Quarry Dust kept in CFT): 1 altUnit = altFactor units. */
   altUnit?: string | null;
   altFactor?: string | null;
+  hsnCode?: string | null;
+  gstRate?: string | null;
   stockLedger?: { id: string; name: string };
 }
 
@@ -115,6 +127,8 @@ export function CreateLedgerDialog({
   const [side, setSide] = useState<'DR' | 'CR'>('DR');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [details, setDetails] = useState<LedgerDetails>({});
+  const [groupId, setGroupId] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
 
   // Nature decides the group for cash / bank / customer / supplier.
@@ -129,7 +143,15 @@ export function CreateLedgerDialog({
     setBusy(true);
     setError(null);
     try {
-      const l = await erp.post<Ledger>('/ledgers', { name: name.trim(), group, nature, openingBalance: opening || undefined, openingSide: opening ? side : undefined });
+      const l = await erp.post<Ledger>('/ledgers', {
+        name: name.trim(),
+        group,
+        nature,
+        groupId: groupId || undefined,
+        openingBalance: !['INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE'].includes(group) && opening ? opening : undefined,
+        openingSide: !['INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE'].includes(group) && opening ? side : undefined,
+        ...cleanDetails(details),
+      });
       onCreated(l);
     } catch (e) {
       setError(errMsg(e));
@@ -166,6 +188,10 @@ export function CreateLedgerDialog({
             </SelectInput>
           </Field>
         </div>
+        <SubGroupSelect primary={group} value={groupId} onChange={setGroupId} />
+        <LedgerDetailFields nature={nature} value={details} onChange={setDetails} />
+        {/* Income and expense ledgers always start at zero (old balances go to Capital / Reserves). */}
+        {!['INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE'].includes(group) && (
         <div className="grid grid-cols-[1fr_6rem] gap-3">
           <Field label="Opening balance (optional)">
             <NumInput value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0.00" onLastEnter={save} />
@@ -177,6 +203,7 @@ export function CreateLedgerDialog({
             </SelectInput>
           </Field>
         </div>
+        )}
         <ErrorBox error={error} />
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose}>
@@ -233,4 +260,94 @@ export function CancelVoucherDialog({ voucherNumber, voucherId, onClose, onDone 
 
 export function useOptions<T>(list: T[], fn: (l: T[]) => PickOption[]) {
   return useMemo(() => fn(list), [list, fn]);
+}
+
+export interface LedgerDetails {
+  gstin?: string;
+  stateCode?: string;
+  address?: string;
+  phone?: string;
+  creditDays?: string;
+  billWise?: boolean;
+  bankName?: string;
+  bankAccountNo?: string;
+  ifsc?: string;
+}
+
+/** Only the fields the user touched; creditDays as a number. */
+export function cleanDetails(d: LedgerDetails) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d)) {
+    if (v === undefined) continue;
+    out[k] = k === 'creditDays' ? (v === '' ? 0 : Number(v)) : v;
+  }
+  return out;
+}
+
+/** Sub-group under the primary head (Sundry Debtors, Duties & Taxes, a custom group…). */
+export function SubGroupSelect({ primary, value, onChange }: { primary: Ledger['group']; value: string; onChange: (id: string) => void }) {
+  const { data } = useData<{ id: string; name: string; primary: string; parentId: string | null }[]>('/ledger-groups');
+  const options = (data ?? []).filter((g) => g.primary === primary);
+  useEffect(() => {
+    if (value && !options.some((g) => g.id === value)) onChange('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primary, data]);
+  if (!options.length) return null;
+  return (
+    <Field label="Sub-group" hint="Leave on Automatic to file it under the usual group.">
+      <SelectInput value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Automatic</option>
+        {options.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </SelectInput>
+    </Field>
+  );
+}
+
+/** Party (GSTIN, state, credit days, bill-wise) and bank (account no., IFSC) details. */
+export function LedgerDetailFields({ nature, value, onChange }: { nature: Ledger['nature']; value: LedgerDetails; onChange: (d: LedgerDetails) => void }) {
+  const set = (k: keyof LedgerDetails, v: string | boolean) => onChange({ ...value, [k]: v });
+  if (nature === 'CUSTOMER' || nature === 'SUPPLIER') {
+    return (
+      <div className="grid grid-cols-2 gap-3 rounded-md border border-border p-2.5">
+        <Field label="GSTIN">
+          <TextInput value={value.gstin ?? ''} onChange={(e) => set('gstin', e.target.value.toUpperCase())} placeholder="15 characters (optional)" />
+        </Field>
+        <Field label="State code">
+          <TextInput value={value.stateCode ?? ''} onChange={(e) => set('stateCode', e.target.value)} placeholder="32 = Kerala" />
+        </Field>
+        <Field label="Phone">
+          <TextInput value={value.phone ?? ''} onChange={(e) => set('phone', e.target.value)} />
+        </Field>
+        <Field label="Credit days">
+          <NumInput value={value.creditDays ?? ''} onChange={(e) => set('creditDays', e.target.value)} placeholder="e.g. 30" />
+        </Field>
+        <Field label="Address" className="col-span-2">
+          <TextInput value={value.address ?? ''} onChange={(e) => set('address', e.target.value)} />
+        </Field>
+        <label className="col-span-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={value.billWise ?? true} onChange={(e) => set('billWise', e.target.checked)} /> Track bill by bill (outstanding &amp; ageing)
+        </label>
+      </div>
+    );
+  }
+  if (nature === 'BANK') {
+    return (
+      <div className="grid grid-cols-3 gap-3 rounded-md border border-border p-2.5">
+        <Field label="Bank name">
+          <TextInput value={value.bankName ?? ''} onChange={(e) => set('bankName', e.target.value)} />
+        </Field>
+        <Field label="Account no.">
+          <TextInput value={value.bankAccountNo ?? ''} onChange={(e) => set('bankAccountNo', e.target.value)} />
+        </Field>
+        <Field label="IFSC">
+          <TextInput value={value.ifsc ?? ''} onChange={(e) => set('ifsc', e.target.value.toUpperCase())} />
+        </Field>
+      </div>
+    );
+  }
+  return null;
 }

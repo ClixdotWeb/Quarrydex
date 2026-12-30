@@ -31,6 +31,10 @@ const TYPE: Record<string, { label: string; tone: 'green' | 'red' | 'blue' | 'am
   JOURNAL: { label: 'Journal', tone: 'blue' },
   CONTRA: { label: 'Contra', tone: 'zinc' },
   PRODUCTION: { label: 'Production', tone: 'orange' },
+  CREDIT_NOTE: { label: 'Credit note', tone: 'blue' },
+  DEBIT_NOTE: { label: 'Debit note', tone: 'blue' },
+  STOCK_ADJUSTMENT: { label: 'Stock adj.', tone: 'orange' },
+  YEAR_CLOSE: { label: 'Year close', tone: 'zinc' },
 };
 
 /** Who entered what and when: every voucher of the period, newest first, including cancelled ones. */
@@ -39,7 +43,8 @@ export default function ActivitiesPage() {
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState(todayIST().slice(0, 8) + '01');
   const [to, setTo] = useState(todayIST());
-  const { data, error, loading } = useData<V[]>('/vouchers', { from, to, take: 500 });
+  // The whole period (the server refuses an over-large period rather than cutting it short).
+  const { data, error, loading } = useData<V[]>('/vouchers', { from, to });
 
   const list = useMemo(() => data ?? [], [data]);
   const types = Array.from(new Set(list.map((v) => v.voucherType)));

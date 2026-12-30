@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { CreateLedgerDialog, Dialog, GROUP_LABEL, Ledger, NATURE_LABEL, useLedgers } from '@/components/erp/masters';
+import { CreateLedgerDialog, Dialog, GROUP_LABEL, Ledger, LedgerDetailFields, LedgerDetails, NATURE_LABEL, SubGroupSelect, cleanDetails, useLedgers } from '@/components/erp/masters';
 import { Btn, Empty, ErrorBox, Field, Loading, NumInput, PageHeader, Panel, SelectInput, Table, Tag, Td, TextInput, Th } from '@/components/erp/ui';
 import { erp, errMsg } from '@/lib/erp/api';
 import { drCr, num } from '@/lib/erp/format';
@@ -114,10 +114,24 @@ export default function LedgersPage() {
 
 function EditLedgerDialog({ ledger, onClose, onSaved }: { ledger: Ledger; onClose: () => void; onSaved: () => void }) {
   const ob = num(ledger.openingBalance);
+  const pl = ['INCOME', 'DIRECT_EXPENSE', 'INDIRECT_EXPENSE'].includes(ledger.group);
   const [name, setName] = useState(ledger.name);
   const [opening, setOpening] = useState(ob ? String(Math.abs(ob)) : '');
   const [side, setSide] = useState<'DR' | 'CR'>(ob < 0 ? 'CR' : 'DR');
   const [active, setActive] = useState(ledger.isActive);
+  const [groupId, setGroupId] = useState(ledger.groupId ?? '');
+  const [details, setDetails] = useState<LedgerDetails>({});
+  const initialDetails: LedgerDetails = {
+    gstin: ledger.gstin ?? '',
+    stateCode: ledger.stateCode ?? '',
+    address: ledger.address ?? '',
+    phone: ledger.phone ?? '',
+    creditDays: ledger.creditDays ? String(ledger.creditDays) : '',
+    billWise: ledger.billWise ?? false,
+    bankName: ledger.bankName ?? '',
+    bankAccountNo: ledger.bankAccountNo ?? '',
+    ifsc: ledger.ifsc ?? '',
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const stock = ledger.nature === 'STOCK';
@@ -128,8 +142,11 @@ function EditLedgerDialog({ ledger, onClose, onSaved }: { ledger: Ledger; onClos
     try {
       await erp.patch(`/ledgers/${ledger.id}`, {
         name: name.trim() !== ledger.name ? name.trim() : undefined,
-        ...(stock ? {} : { openingBalance: opening || '0', openingSide: side }),
+        // Opening balance only when it really changed (it is refused while the books are locked).
+        ...(stock || (num(opening) === Math.abs(ob) && (side === 'CR') === ob < 0) ? {} : { openingBalance: opening || '0', openingSide: side }),
         isActive: active !== ledger.isActive ? active : undefined,
+        groupId: groupId && groupId !== ledger.groupId ? groupId : undefined,
+        ...cleanDetails(details),
       });
       onSaved();
     } catch (e) {
@@ -148,6 +165,8 @@ function EditLedgerDialog({ ledger, onClose, onSaved }: { ledger: Ledger; onClos
         </Field>
         {stock ? (
           <p className="text-xs text-muted-foreground">Opening value of a stock ledger comes from item opening stock (Items → Opening).</p>
+        ) : pl && ob === 0 ? (
+          <p className="text-xs text-muted-foreground">Income and expense ledgers start at zero; an old balance belongs in Capital or Reserves &amp; Surplus.</p>
         ) : (
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <Field label="Opening balance">
@@ -161,6 +180,11 @@ function EditLedgerDialog({ ledger, onClose, onSaved }: { ledger: Ledger; onClos
             </Field>
           </div>
         )}
+        {pl && ob !== 0 && (
+          <p className="text-xs text-amber-700">This income / expense ledger has an opening balance. Set it to 0 and put the amount in Capital or Reserves &amp; Surplus, so the P&amp;L, Balance Sheet and year-end close agree.</p>
+        )}
+        <SubGroupSelect primary={ledger.group} value={groupId} onChange={setGroupId} />
+        <LedgerDetailFields nature={ledger.nature} value={{ ...initialDetails, ...details }} onChange={(d) => setDetails(Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== (initialDetails as any)[k])))} />
         {!ledger.systemKey && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Active

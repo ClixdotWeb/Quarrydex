@@ -12,13 +12,15 @@ export function EditItemDialog({ item, onClose, onSaved }: { item: Item; onClose
   const [saleRate, setSaleRate] = useState(item.saleRate ? String(Number(item.saleRate)) : '');
   const [altUnit, setAltUnit] = useState(item.altUnit ?? '');
   const [altFactor, setAltFactor] = useState(item.altFactor ? String(Number(item.altFactor)) : '');
+  const [hsnCode, setHsnCode] = useState(item.hsnCode ?? '');
+  const [gstRate, setGstRate] = useState(item.gstRate ? String(Number(item.gstRate)) : '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await erp.patch(`/items/${item.id}`, { name, saleRate: saleRate || null, altUnit: altUnit.trim(), altFactor: altUnit.trim() ? altFactor || null : null });
+      await erp.patch(`/items/${item.id}`, { name, saleRate: saleRate || null, altUnit: altUnit.trim(), altFactor: altUnit.trim() ? altFactor || null : null, hsnCode: hsnCode.trim(), gstRate: gstRate || null });
       onSaved();
     } catch (e) {
       setError(errMsg(e));
@@ -33,6 +35,14 @@ export function EditItemDialog({ item, onClose, onSaved }: { item: Item; onClose
         <Field label="Name">
           <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="HSN code" hint="Printed on GST invoices.">
+            <TextInput value={hsnCode} onChange={(e) => setHsnCode(e.target.value)} placeholder="e.g. 2505" />
+          </Field>
+          <Field label="GST %" hint="Used only when GST is on (Accounts setup).">
+            <NumInput value={gstRate} onChange={(e) => setGstRate(e.target.value)} placeholder="e.g. 5" />
+          </Field>
+        </div>
         <Field label={`Usual sale rate ₹ per ${item.unit}`} hint="Filled in automatically on a new sales invoice (you can still change it there).">
           <NumInput value={saleRate} onChange={(e) => setSaleRate(e.target.value)} />
         </Field>

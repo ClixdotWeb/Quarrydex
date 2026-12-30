@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useIdemKey } from '@/components/erp/accounting';
 import { itemOptions } from '@/components/erp/masters';
 import { Picker } from '@/components/erp/Picker';
 import { Btn, ErrorBox, Field, Kbd, Loading, NumInput, PageHeader, Panel, SelectInput, Stat, Table, Td, TextInput, Th } from '@/components/erp/ui';
@@ -196,12 +197,14 @@ function ProcessingForm({ cfg, batchType, onSaved }: { cfg: Config; batchType: '
   const ready = !!inputItemId && num(inputQty) > 0 && wastagePct !== '' && body.outputs.length > 0 && Math.abs(splitTotal - 100) < 0.001;
   const preview = usePreview<any>('/production/processing/preview', body, ready);
 
+  const [idemKey, renewKey] = useIdemKey();
   const save = async () => {
     if (!ready || busy) return;
     setBusy(true);
     setSaveErr(null);
     try {
-      const b = await erp.post<{ id: string; batchNumber: string }>('/production/processing', body);
+      const b = await erp.save<{ id: string; batchNumber: string }>('/production/processing', body as unknown as Record<string, unknown>, idemKey);
+      renewKey();
       setSaved(b);
       setInputQty('');
       setCosts((cs) => cs.map((c) => ({ ...c, amount: '' })));
@@ -387,12 +390,14 @@ function BlastingForm({ cfg, onSaved }: { cfg: Config; onSaved: () => void }) {
   const ready = num(holes) >= 1 && Number.isInteger(num(holes)) && num(yieldPct) > 0;
   const preview = usePreview<any>('/production/blasting/preview', body, ready);
 
+  const [idemKey, renewKey] = useIdemKey();
   const save = async () => {
     if (!ready || busy) return;
     setBusy(true);
     setSaveErr(null);
     try {
-      const b = await erp.post<{ id: string; batchNumber: string }>('/production/blasting', body);
+      const b = await erp.save<{ id: string; batchNumber: string }>('/production/blasting', body as unknown as Record<string, unknown>, idemKey);
+      renewKey();
       setSaved(b);
       setHoles('');
       setUsed(Object.fromEntries(consumables.map((c) => [c.id, { qty: '', manual: false }])));

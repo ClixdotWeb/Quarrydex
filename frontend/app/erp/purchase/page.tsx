@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useAccountingSettings, useIdemKey } from '@/components/erp/accounting';
 import { LineItems } from '@/components/erp/LineItems';
 import { CreateLedgerDialog, itemOptions, ledgerOptions, useItems, useLedgers } from '@/components/erp/masters';
 import { Picker } from '@/components/erp/Picker';
@@ -40,6 +41,8 @@ export default function PurchasePage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<{ id: string; voucherNumber: string; totalAmount: string } | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
+  const [idemKey, renewKey] = useIdemKey();
+  const acc = useAccountingSettings();
 
   const partyOptions = useMemo(() => ledgerOptions(ledgers, (l) => ['SUPPLIER', 'CASH', 'BANK'].includes(l.nature)), [ledgers]);
   const itemOpts = useMemo(() => itemOptions(items), [items]);
@@ -54,14 +57,15 @@ export default function PurchasePage() {
     setBusy(true);
     setError(null);
     try {
-      const v = await erp.post<any>('/purchases', {
+      const v = await erp.save<any>('/purchases', {
         date,
         division,
         partyLedgerId: partyId,
         supplierInvoiceNo: invoiceNo || undefined,
         narration: narration || undefined,
         lines: valid.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate, inAltUnit: l.inAlt && !!itemById.get(l.itemId!)?.altUnit })),
-      });
+      }, idemKey);
+      renewKey();
       setSaved(v);
       setLines([newLine()]);
       setInvoiceNo('');
@@ -89,6 +93,11 @@ export default function PurchasePage() {
       {saved && (
         <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
           Saved <Link className="font-semibold underline" href={`/erp/vouchers/${saved.id}`}>{saved.voucherNumber}</Link> for ₹ {inr(saved.totalAmount)}.
+        </div>
+      )}
+      {acc.data?.gst.enabled && (
+        <div className="mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+          GST is on. Input GST is added from each item’s GST rate and taken as input tax credit. Set rates in Items.
         </div>
       )}
       <Panel>

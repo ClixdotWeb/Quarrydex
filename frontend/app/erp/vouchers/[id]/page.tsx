@@ -25,11 +25,12 @@ export default function VoucherPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
-        title={`${v.voucherType[0] + v.voucherType.slice(1).toLowerCase()} ${v.voucherNumber}`}
+        title={`${(v.voucherType[0] + v.voucherType.slice(1).toLowerCase()).replace('_', ' ')} ${v.voucherNumber}`}
         subtitle={
           <>
             {dateFmt(v.date)} · {v.division.name} division
             {v.referenceNo && <> · Ref {v.referenceNo}</>}
+            {v.instrumentNo && <> · Cheque/UTR {v.instrumentNo}</>}
             {v.createdBy && <> · by {v.createdBy.username}</>}
           </>
         }

@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { businessToday, dateString } from '../core/posting.service';
 import { CreateMemberDto, UpdateMemberDto } from '../dto';
 import { EngineError, ZERO, d } from '../engine/decimal';
+import { AccountingService, defaultGroupKey } from './accounting.service';
 
 /**
  * Employees, vehicles and machineries. Each gets its own ledger when it is added:
@@ -20,7 +21,10 @@ const KIND_LEDGER: Record<MemberKind, { group: LedgerGroup; name: (m: { name: st
 
 @Injectable()
 export class MembersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accounting: AccountingService,
+  ) {}
 
   async list(companyId: string, kind: string, q: { from?: string; to?: string }) {
     if (!['EMPLOYEE', 'VEHICLE', 'MACHINERY'].includes(kind)) throw new EngineError('kind must be EMPLOYEE, VEHICLE or MACHINERY.');
@@ -87,7 +91,7 @@ export class MembersService {
     };
   }
 
-  async create(companyId: string, dto: CreateMemberDto) {
+  async create(companyId: string, dto: CreateMemberDto, userId?: string) {
     const kind = dto.kind as MemberKind;
     const name = dto.name.trim();
     const code = dto.code?.trim() || null;
@@ -101,14 +105,20 @@ export class MembersService {
       if (await tx.ledger.findFirst({ where: { companyId, name: ledgerName } })) {
         throw new EngineError(`A ledger named "${ledgerName}" already exists. Use a different name.`);
       }
-      const ledger = await tx.ledger.create({ data: { companyId, name: ledgerName, group: cfg.group, nature: 'GENERAL', defaultDivision: division } });
-      return tx.erpMember.create({
+      const groupKey = defaultGroupKey({ nature: 'GENERAL', group: cfg.group, systemKey: null });
+      const groupId = (await tx.ledgerGroupNode.findUnique({ where: { companyId_systemKey: { companyId, systemKey: groupKey } } }))?.id;
+      const ledger = await tx.ledger.create({ data: { companyId, name: ledgerName, group: cfg.group, nature: 'GENERAL', defaultDivision: division, groupId } });
+      const member = await tx.erpMember.create({
         data: { companyId, kind, name, code, type: dto.type?.trim() || null, phone: dto.phone?.trim() || null, division, notes: dto.notes?.trim() || null, ledgerId: ledger.id },
       });
+      // Vehicles and machines are also cost centres (cost-centre P&L), tagged automatically on their own ledger.
+      await this.accounting.costCentreForMember(tx, member);
+      await tx.auditLog.create({ data: { companyId, userId, action: 'CREATE', module: 'MEMBER', recordId: member.id, newValue: JSON.stringify({ kind, name, code }) } });
+      return member;
     });
   }
 
-  async update(companyId: string, id: string, dto: UpdateMemberDto) {
+  async update(companyId: string, id: string, dto: UpdateMemberDto, userId?: string) {
     const m = await this.prisma.erpMember.findFirst({ where: { id, companyId } });
     if (!m) throw new NotFoundException('Not found.');
     const name = dto.name?.trim() || m.name;
@@ -126,6 +136,16 @@ export class MembersService {
           },
         });
       }
+      if (dto.isActive !== undefined) await tx.costCentre.updateMany({ where: { memberId: id }, data: { isActive: dto.isActive } });
+      // A renamed vehicle / machine renames its cost centre too (QD-020).
+      const cc = await tx.costCentre.findUnique({ where: { memberId: id } });
+      if (cc && (name !== m.name || code !== m.code)) {
+        const base = m.kind === 'VEHICLE' ? `Vehicle ${code || name}` : `Machine ${name}`;
+        let ccName = base;
+        for (let i = 2; await tx.costCentre.findFirst({ where: { companyId, name: ccName, NOT: { id: cc.id } } }); i++) ccName = `${base} (${i})`;
+        if (ccName !== cc.name) await tx.costCentre.update({ where: { id: cc.id }, data: { name: ccName } });
+      }
+      await tx.auditLog.create({ data: { companyId, userId, action: 'UPDATE', module: 'MEMBER', recordId: id, oldValue: JSON.stringify({ name: m.name, code: m.code, isActive: m.isActive }), newValue: JSON.stringify(dto) } });
       return tx.erpMember.update({
         where: { id },
         data: {

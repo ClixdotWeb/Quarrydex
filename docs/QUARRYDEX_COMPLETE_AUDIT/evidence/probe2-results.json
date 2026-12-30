@@ -1,0 +1,123 @@
+[
+ {
+  "scenario": "NOTES",
+  "id": "N6",
+  "desc": "credit note settling more than the bill outstanding (800 on a 500 bill) refused",
+  "expected": "400",
+  "actual": "400",
+  "pass": true,
+  "extra": "Bill INV-000012 has only 500.00 outstanding; cannot settle 800.00."
+ },
+ {
+  "scenario": "NOTES",
+  "id": "N6b",
+  "desc": "amount-only credit note 200 settles the bill to 300",
+  "expected": "300",
+  "actual": "300",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F43a",
+  "desc": "new user can log in and read",
+  "expected": "200",
+  "actual": "200",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F43",
+  "desc": "deactivated user’s existing token stops working at once",
+  "expected": "401",
+  "actual": "401",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F44",
+  "desc": "admin cannot deactivate self",
+  "expected": "403",
+  "actual": "403",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F45",
+  "desc": "company admin cannot change the super admin",
+  "expected": "403/404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F46",
+  "desc": "RISK-CHECK: 25 wrong passwords → no lockout / no throttling",
+  "expected": "throttled or locked",
+  "actual": "all 401; correct login right after = 201",
+  "pass": false
+ },
+ {
+  "scenario": "F",
+  "id": "F47",
+  "desc": "login timing similar for unknown vs known user (dummy hash)",
+  "expected": "similar",
+  "actual": "95ms vs 86ms",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F48",
+  "desc": "dev login off → 404",
+  "expected": "404",
+  "actual": "404",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F49",
+  "desc": "RISK-CHECK: Swagger UI reachable without login",
+  "expected": "not public in production",
+  "actual": "200",
+  "pass": false
+ },
+ {
+  "scenario": "F",
+  "id": "F50",
+  "desc": "CORS: unknown origin gets no Access-Control-Allow-Origin",
+  "expected": "none",
+  "actual": "none",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F51",
+  "desc": "CORS: any localhost port allowed (dev convenience)",
+  "expected": "allowed",
+  "actual": "http://localhost:9999",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F52",
+  "desc": "SQL-injection-like search string is treated as text",
+  "expected": "200, 0 rows",
+  "actual": "200, 0 rows",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "F53",
+  "desc": "users list never returns password hashes",
+  "expected": "no passwordHash",
+  "actual": "no passwordHash",
+  "pass": true
+ },
+ {
+  "scenario": "F",
+  "id": "V17b",
+  "desc": "500 response body does not leak stack trace",
+  "expected": "generic message",
+  "actual": "An unexpected server error occurred. Please try again.",
+  "pass": true
+ }
+]

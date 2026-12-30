@@ -214,7 +214,10 @@ function OpeningDialog({ item, onClose, onSaved }: { item: Item; onClose: () => 
   return (
     <Dialog title={`Opening stock: ${item.name}`} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">Only before the item has any other movement. The value is added to the stock ledger&apos;s opening balance.</p>
+        <p className="text-xs text-muted-foreground">
+          Only before the item has any other movement. The value is added to the stock ledger&apos;s opening balance, so the Trial Balance shows a
+          &quot;difference in opening balances&quot; until you enter the same amount as the opening of Capital (Ledgers → Capital Account → Cr).
+        </p>
         <div className="grid grid-cols-3 gap-3">
           <Field label={`Qty (${item.unit})`}>
             <NumInput autoFocus value={qty} onChange={(e) => setQty(e.target.value)} />

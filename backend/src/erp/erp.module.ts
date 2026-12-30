@@ -9,6 +9,11 @@ import { MembersService } from './services/members.service';
 import { ProductionService } from './services/production.service';
 import { ReportsService } from './services/reports.service';
 import { VouchersService } from './services/vouchers.service';
+import { AccountingReportsService } from './services/accounting-reports.service';
+import { AccountingService } from './services/accounting.service';
+import { BillsService } from './services/bills.service';
+import { NotesService } from './services/notes.service';
+import { TaxService } from './services/tax.service';
 
 function erpSecret() {
   const secret = process.env.ERP_JWT_SECRET || process.env.JWT_SECRET;
@@ -24,6 +29,6 @@ function erpSecret() {
     }),
   ],
   controllers: [ErpController],
-  providers: [ErpAuthGuard, ErpErrorInterceptor, PostingService, ErpAuthService, MastersService, VouchersService, ProductionService, ReportsService, MembersService],
+  providers: [ErpAuthGuard, ErpErrorInterceptor, PostingService, ErpAuthService, MastersService, VouchersService, ProductionService, ReportsService, MembersService, BillsService, TaxService, AccountingService, AccountingReportsService, NotesService],
 })
 export class ErpModule {}

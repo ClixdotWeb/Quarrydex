@@ -1,0 +1,35 @@
+# Type checks, engine unit tests and production builds on every push / pull request.
+# (The API and UI end-to-end suites need a database and a browser; run them locally on a test database.)
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Backend install
+        working-directory: backend
+        run: npm ci
+      - name: Backend type check, engine tests, build
+        working-directory: backend
+        run: |
+          npx prisma generate
+          npx tsc --noEmit -p tsconfig.json
+          npm run test:erp-engine
+          npm run build
+      - name: Frontend install
+        working-directory: frontend
+        run: npm ci
+      - name: Frontend type check and build
+        working-directory: frontend
+        run: |
+          npx tsc --noEmit
+          npm run build
+        env:
+          NEXT_PUBLIC_API_URL: /api
